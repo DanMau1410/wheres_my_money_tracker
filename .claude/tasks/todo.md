@@ -161,12 +161,12 @@
 **Description:** `src/debug/res/xml/network_security_config.xml` allows cleartext only to `127.0.0.1` and `localhost`, and the debug manifest's `<application>` points at it. Nothing changes under `src/main`, and `src/release` isn't created.
 
 **Acceptance criteria:**
-- [ ] The merged debug manifest references the config, and the config names only those two hosts
-- [ ] The merged release manifest has no `networkSecurityConfig` and no `usesCleartextTraffic` (AC-OPS-9)
+- [x] The merged debug manifest references the config, and the config names only those two hosts
+- [x] The merged release manifest has no `networkSecurityConfig` and no `usesCleartextTraffic` (AC-OPS-9)
 
 **Verification:**
-- [ ] Both merged manifests under `build/app/intermediates/`, quoted in the PR
-- [ ] `grep -rn -i cleartext android/app/src/main` prints nothing
+- [x] Both merged manifests under `build/app/intermediates/`, quoted in the PR
+- [x] `grep -rn -i cleartext android/app/src/main` prints nothing
 
 **Dependencies:** P2
 **Files:** `android/app/src/debug/AndroidManifest.xml`, `android/app/src/debug/res/xml/network_security_config.xml`
@@ -181,13 +181,13 @@
 Debug builds read neither. The template's signing `TODO` goes.
 
 **Acceptance criteria:**
-- [ ] With the throwaway keystore, once through `key.properties` and once through env vars, `apksigner verify --print-certs` shows its certificate
-- [ ] With neither, no debug-signed release APK comes out
-- [ ] With dummy `android/key.properties`, `android/upload.jks`, `config/local.json` and `supabase/.env` in the tree, `find` in the `ci` and `web` images finds none of them, and `docker history --no-trunc` shows no secret value (AC-OPS-8)
+- [x] With the throwaway keystore, once through `key.properties` and once through env vars, `apksigner verify --print-certs` shows its certificate
+- [x] With neither, no debug-signed release APK comes out
+- [x] With dummy `android/key.properties`, `android/upload.jks`, `config/local.json` and `supabase/.env` in the tree, `find` in the `ci` and `web` images finds none of them, and `docker history --no-trunc` shows no secret value (AC-OPS-8)
 
 **Verification:**
-- [ ] `flutter build apk --release`, then `~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
-- [ ] `flock /tmp/wmmt-docker.lock docker build --target ci .` stays green with no key present
+- [x] `flutter build apk --release`, then `~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
+- [x] `flock /tmp/wmmt-docker.lock docker build --target ci .` stays green with no key present
 
 **Dependencies:** B1
 **Files:** `android/app/build.gradle.kts`
@@ -195,7 +195,7 @@ Debug builds read neither. The template's signing `TODO` goes.
 
 ### Checkpoint B
 - [ ] Merged; the push run on `dev` is green
-- [ ] The throwaway keystore and `key.properties` are deleted from the laptop
+- [x] The throwaway keystore and `key.properties` are deleted from the laptop
 
 ---
 
@@ -315,6 +315,12 @@ No step echoes a secret or uses `set -x`.
 |---|---|---|
 | `INTERNET` permission is declared only in the debug and profile manifests, not in `src/main`. A release build may have no network access | The Stage 0 app makes no network calls. AC-FND-11 (release build against staging) needs it | Stage 1 plan |
 | The `flutter` job downloads Gradle plugins on every run and failed once on a Maven Central 429 (2026-12-22, PR #7). A re-run clears it | Seen once; a dependency cache costs more upload time than it saves (decision of 2026-11-20) | If it happens again |
+| Android's network security config doesn't limit Dart's own HTTP, so HTTPS-only in release rests on the configured URL | Stage 0's app makes no network calls and release builds have no `INTERNET` permission | Stage 1, in the slice that adds `INTERNET`: `AppConfig` rejects a non-`https` URL in release, and the app runs in a zone with `#flutter.io.allow_http: false` |
+| `gradle-wrapper.properties` has no `distributionSha256Sum` | The release build runs without the signing key (PR #9), so a tampered Gradle can't read it | Stage 1 plan |
+| The local auth defaults from `supabase init` are weak (no email confirmation, 6-character passwords, no re-check on password change, 1 s resend) | Local stack only; `auth` owns these settings and SPEC-auth sets the first two | Stage 2 plan, all four |
+| The secret scan has no pattern for a literal SMTP password, SMS token or hook secret in `supabase/config.jsonc` | The config holds only `env()` references | Stage 2, before the SMTP settings land |
+| `supabase db advisors` is marked for deprecation in favour of `supabase issues` | It works on the pinned 3.7.0 | Each stage's dependency check |
+| The guard test can't see a `security_invoker` view built over a plain view in a private schema | No views exist yet, and it needs an explicit grant to leak | Stage 5, the first view |
 | Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
 
 ---
