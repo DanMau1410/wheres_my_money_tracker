@@ -1,0 +1,1 @@
+-- Made-up data only: this repo is public (.claude/specs/SECURITY.md).
