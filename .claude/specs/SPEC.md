@@ -373,7 +373,7 @@ The details (environments, Docker, CI, CD, release, supply chain) are in [SPEC-d
 
 | Stage | Tag | Module | Done when |
 |---|---|---|---|
-| 0 | `v0.0.0` | `devops` | every AC in SPEC-devops.md passes, except those marked for launch; rulesets require `flutter` and `rules` |
+| 0 | `v0.0.0` | `devops` | every AC in SPEC-devops.md passes, except the parts marked for launch or a later tag; rulesets require `flutter` and `rules` |
 | 1 | `v0.1.0` | `app-foundation` | its ACs pass |
 | 2 | `v0.2.0` | `auth` | its ACs pass; an allowlisted address signs up on staging |
 | 3 | `v0.3.0` | `accounts` | its ACs pass |

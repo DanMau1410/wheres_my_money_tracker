@@ -8,14 +8,20 @@ content='BEGIN [A-Z ]*PRIVATE KEY|"private''_key"|client''_secret|refresh''_toke
 names='\.(jks|keystore|p12|pem|mobileprovision)$|key\.properties$|service-?account|(^|/)\.env'
 
 found=0
+cd "$(git rev-parse --show-toplevel)"
 
-# git grep exits 1 when nothing matches; anything above 1 is an error, not a pass.
-rc=0
-hits=$(git grep --untracked -lIiE "$content") || rc=$?
-if [ "$rc" -gt 1 ]; then
-  echo "secret_scan: git grep failed (exit $rc)" >&2
-  exit 2
-fi
+# Two passes: --untracked alone skips a tracked file that matches an ignore rule (added with -f).
+hits=
+for scope in --no-untracked --untracked; do
+  # git grep exits 1 when nothing matches; anything above 1 is an error, not a pass.
+  rc=0
+  out=$(git grep "$scope" -lIiE "$content") || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "secret_scan: git grep failed (exit $rc)" >&2
+    exit 2
+  fi
+  hits=$(printf '%s\n%s\n' "$hits" "$out" | sed '/^$/d' | sort -u)
+done
 if [ -n "$hits" ]; then
   echo "secret_scan: secret-like content in:" >&2
   printf '%s\n' "$hits" | sed 's/^/  /' >&2

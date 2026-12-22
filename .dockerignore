@@ -12,6 +12,7 @@ config/local.json
 **/.env.*
 !**/.env.example
 supabase/.temp/
+supabase/.branches/
 **/key.properties
 **/*.jks
 **/*.keystore

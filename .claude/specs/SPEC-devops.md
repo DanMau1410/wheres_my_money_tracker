@@ -29,7 +29,7 @@ The app itself stays the `flutter create` template in this stage.
     - **`ci-report`:** `FROM scratch` holding `coverage/lcov.info`, so CI exports coverage from the same build
     - **`build-web`:** `flutter build web --release --no-web-resources-cdn --dart-define-from-file=config/APP_ENV.json` (`APP_ENV` = `staging` or `prod`); CanvasKit is served from the image, so the CSP can stay `'self'`
     - **`web`:** `nginxinc/nginx-unprivileged:stable-alpine` pinned by digest, port 8080; `docker/nginx.conf` falls back to `index.html` for unknown paths (go_router) and sends `Content-Security-Policy` (with `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`
-  - `.dockerignore` keeps secrets and machine-local files out, so the build context matches a fresh clone: `.git`, `.dart_tool/`, `build/`, `coverage/`, `.idea/`, `.claude/`, `config/local.json`, `**/.env`, `**/.env.*` (except `.env.example`), `supabase/.temp/`, `**/key.properties`, `android/local.properties`, `android/.gradle/`, `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar`, `**/*.jks`, `**/*.keystore`, `**/*.p12`, `**/*.pem`, `**/*.key`, `ios/`, `macos/`, `linux/`, `windows/`
+  - `.dockerignore` keeps secrets and machine-local files out, so the build context matches a fresh clone: `.git`, `.dart_tool/`, `build/`, `coverage/`, `.idea/`, `.claude/`, `config/local.json`, `**/.env`, `**/.env.*` (except `.env.example`), `supabase/.temp/`, `supabase/.branches/`, `**/key.properties`, `android/local.properties`, `android/.gradle/`, `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar`, `**/*.jks`, `**/*.keystore`, `**/*.p12`, `**/*.pem`, `**/*.key`, `ios/`, `macos/`, `linux/`, `windows/`
 - **Scripts** in `tool/` (the same scripts run locally and in CI):
   - `secret_scan.sh`: both scans for [SECURITY.md](SECURITY.md#secrets), and the only home of their patterns; exits non-zero on any hit and prints file names only
   - `check_coverage.sh MIN`: reads `coverage/lcov.info`, excludes generated l10n, fails below MIN%
@@ -56,8 +56,9 @@ The app itself stays the `flutter create` template in this stage.
     - `config/local.json`
     - `.env` and `.env.*`, except `.env.example` (the Supabase CLI v3 reads env files from both `supabase/` and the root)
     - `key.properties`, `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `*.key`
+    - `supabase/.temp/` and `supabase/.branches/`
 - **CD** `.github/workflows/deploy-db.yml`:
-  - push to `dev` → `supabase db push --remote=PROJECT_REF --yes` with environment `staging` (CLI v3: no `link` step, and changes to a hosted project need `--yes`)
+  - push to `dev` → `supabase db push --remote=PROJECT_REF --password … --yes` with environment `staging` (CLI v3: no `link` step, and changes to a hosted project need `--yes`)
   - secrets are scoped to that environment
   - the `main` → production half is added at [launch](#launch-production)
 - **Release** `.github/workflows/release.yml`, on a tag `v*` pushed by the developer, in the `toolchain` image. The job runs in environment `production`, so it waits for the developer's approval before the signing secrets are used:
@@ -75,7 +76,7 @@ The app itself stays the `flutter create` template in this stage.
 | What | Needed by |
 |---|---|
 | Staging is the free Supabase project `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`, `us-east-1`), created 2026-12-22; its URL and publishable key are public | done |
-| Create a scoped Supabase access token limited to that project | `deploy-db` first run |
+| Create a scoped Supabase access token limited to that project. If the account has no scoped tokens, skip it: `deploy-db` then connects through the session pooler with the database password | `deploy-db` first run |
 | GitHub environment `staging` (deployment branch `dev`) with `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` | `deploy-db` first run |
 | Upload keystore made with `keytool`, kept outside the repo and backed up in a password manager. Losing it means phones must uninstall and reinstall; app data lives on the server | `release` first run |
 | GitHub environment `production` (tags `v*`, required reviewer: the developer) with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `release` first run |

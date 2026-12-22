@@ -58,6 +58,8 @@ Run the commands from the repo folder and keep your password manager open. Do st
 
 6. **Later, when agents tell you `rules` is green:** open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. Any earlier, and every PR would wait for a check that doesn't exist yet.
 
+7. **Recommended, any time: close sign-ups on staging until Stage 2.** The URL and publishable key are public, and staging currently lets anyone create an account (read from its auth settings on 2026-12-22). In [Sign In / Providers](https://supabase.com/dashboard/project/quvwdefoeysoxhjpzxrw/auth/providers), turn off **Allow new users to sign up** and save. Stage 2 turns it back on together with the allowlist. Skipping this blocks nothing.
+
 **Expected:** each `gh api` command prints JSON with the name `staging`, `dev`, `production` or `v*`. Each `gh secret set` prints `✓ Set Actions secret …`, seven in all (six without the token).
 **Then reply:** `I-1 done`, or `I-1 done, no scoped tokens` if you skipped step 2. After step 6: `rules added`. Agents check the environments, their rules and the secret names (never the values), then continue.
 
