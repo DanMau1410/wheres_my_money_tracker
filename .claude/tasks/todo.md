@@ -27,12 +27,12 @@
 5. switch back to `dev`; the `.claude/` changes come along
 
 **Acceptance criteria:**
-- [ ] `git show --stat wip/todos-prototype` lists the prototype's files and nothing from `.claude/`; the branch isn't on `origin`
-- [ ] On `dev`, `git status --short` shows only `.claude/` changes and leftover CLI state under `supabase/` (P2 ignores it)
-- [ ] No `supabase_*` container is running, and `supabase/.temp/project-ref` is gone
+- [x] `git show --stat wip/todos-prototype` lists the prototype's files and nothing from `.claude/`; the branch isn't on `origin`
+- [x] On `dev`, `git status --short` shows only `.claude/` changes and leftover CLI state under `supabase/` (P2 ignores it)
+- [x] No `supabase_*` container is running, and `supabase/.temp/project-ref` is gone
 
 **Verification:**
-- [ ] `git status --short`, `git ls-remote --heads origin`, `docker ps`
+- [x] `git status --short`, `git ls-remote --heads origin`, `docker ps`
 
 **Dependencies:** plan approval
 **Files:** none in `dev`
@@ -54,12 +54,12 @@
 - **Version pin, Docker half:** in a scratch clone, set `environment: flutter: 3.48.0` and build the `ci` stage.
 
 **Acceptance criteria:**
-- [ ] `grep -nE 'dev_rules|REVIEW' tool/*.sh .gitignore .dockerignore` prints nothing, and both scripts still pass
-- [ ] `docker build --target ci .` fails at `flutter pub get` with the wrong pin (AC-OPS-1, Docker half) and passes without it
-- [ ] The four spec corrections are in, and `grep -rn 'config\.toml' .claude/specs` prints nothing
+- [x] `grep -nE 'dev_rules|REVIEW' tool/*.sh .gitignore .dockerignore` prints nothing, and both scripts still pass
+- [x] `docker build --target ci .` fails at `flutter pub get` with the wrong pin (AC-OPS-1, Docker half) and passes without it
+- [x] The four spec corrections are in, and `grep -rn 'config\.toml' .claude/specs` prints nothing
 
 **Verification:**
-- [ ] The commands above; CI green on the PR
+- [x] The commands above; CI green on the PR
 
 **Dependencies:** P1
 **Files:** `tool/secret_scan.sh`, `.gitignore`, `.dockerignore`, `.claude/specs/SPEC.md`, `.claude/specs/SPEC-devops.md`, `.claude/specs/SPEC-auth.md`, `.claude/tasks/`
@@ -77,12 +77,12 @@
 | 4 | restore the title; mis-format a Dart file | Quality gate, at `dart format` |
 
 **Acceptance criteria:**
-- [ ] Pushes 1–3 fail at their step (AC-OPS-5)
-- [ ] Push 4 fails at the format step (AC-OPS-3, CI half)
-- [ ] The PR is closed, its branch deleted, and the four run links are in P2's PR description, or in lane A's if P2 has already merged
+- [x] Pushes 1–3 fail at their step (AC-OPS-5)
+- [x] Push 4 fails at the format step (AC-OPS-3, CI half)
+- [x] The PR is closed, its branch deleted, and the four run links are in P2's PR description, or in lane A's if P2 has already merged
 
 **Verification:**
-- [ ] Read-only `gh run view` on each run
+- [x] Read-only `gh run view` on each run
 
 **Dependencies:** P2's branch pushed. Can run alongside the lanes
 **Files:** none merged
@@ -314,6 +314,7 @@ No step echoes a secret or uses `set -x`.
 | Finding | Why it waits | Review |
 |---|---|---|
 | `INTERNET` permission is declared only in the debug and profile manifests, not in `src/main`. A release build may have no network access | The Stage 0 app makes no network calls. AC-FND-11 (release build against staging) needs it | Stage 1 plan |
+| The `flutter` job downloads Gradle plugins on every run and failed once on a Maven Central 429 (2026-12-22, PR #7). A re-run clears it | Seen once; a dependency cache costs more upload time than it saves (decision of 2026-11-20) | If it happens again |
 | Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
 
 ---
