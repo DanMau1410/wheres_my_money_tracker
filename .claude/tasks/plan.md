@@ -60,11 +60,11 @@ Slices 1 and 2 built the Docker gate and the `flutter` check. What's left is a s
 **New in this re-cut** (approved with the plan, 2026-12-22):
 1. **The prototype is parked, not deleted:** P1 stops its stack, unlinks the checkout and commits the files to a local branch, `wip/todos-prototype`, which is never pushed. Lane A starts `supabase/` from a clean `supabase init`. Stage 1 and 2 can still borrow from it.
 2. **Staging is `finance_tracker`.** The spec allows any name, so there's no project to create.
-3. **`rules` runs `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn`.** `warn` leaves out info-level findings such as unused indexes, which a freshly built database always has.
+3. **`rules` runs `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn`.** `warn` leaves out info-level findings such as unused indexes, which a freshly built database always has. Lint also takes `--ignore '42883:extensions.grant_pg_net_api_access(name, regprocedure[])'`: Supabase's own function creates the one it calls at run time (found by lane A).
 4. **`supabase/config.jsonc` replaces `config.toml`** in the specs, since that's what the pinned CLI writes.
 5. **The secret scan stays as strict as it is.** Lane A leaves the two refresh-token settings out of the config and confirms that the defaults are the same. Loosening the pattern would be ask-first.
 6. **No throwaway `v0.0.0-rc.1` tag.** Only the developer pushes tags now, so a rehearsal would cost an extra round trip. Lane C rehearses the release commands locally with a throwaway keystore instead, and `v0.0.0` is the first real run.
-7. **Deploys use an explicit ref, never a bare `--remote`,** and pass the database password with `--password`, as the pinned CLI documents. If the scoped token isn't available or is refused, lane C uses the session-pooler connection string built from the ref and password already stored. It needs no token, and no new step from the developer.
+7. **Deploys use an explicit ref, never a bare `--remote`,** and pass the database password with `--password`, as the pinned CLI documents. If the scoped token isn't available or is refused, lane C uses the session-pooler connection string built from the ref and password already stored. It needs no token, but it does need the pooler host from the dashboard's Connect panel (found by lane C: the host can't be built from the ref), so it isn't built unless the token fails.
 8. **The phone's upgrade check moves to `v0.1.0`.** AC-OPS-11 asks for an install over the previous build, but `v0.0.0` is the first one signed with the upload key.
 
 Decisions 2, 3, 4 and 8 change the specs. P2 makes those edits before any lane starts.

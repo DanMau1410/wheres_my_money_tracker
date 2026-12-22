@@ -43,12 +43,12 @@ The app itself stays the `flutter create` template in this stage.
     - PR-title Conventional Commits check, a shell regex on the title: `^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .+`
     - `docker build --target web --build-arg APP_ENV=staging`, then a smoke test with `curl`: `/` and `/journal/42` return 200 with the headers above
   - **Job `rules`:**
-    - Supabase CLI 3.7.0 on the runner → `supabase start` → `supabase db lint --fail-on warning` → `supabase db advisors --fail-on warn` → `supabase test db` (both `--fail-on` flags default to `none`, which prints findings and passes)
+    - Supabase CLI 3.7.0 on the runner → `supabase start` → `supabase db lint --fail-on warning --ignore '42883:extensions.grant_pg_net_api_access(name, regprocedure[])'` (a false positive in Supabase's own `extensions` function, which fails an empty database) → `supabase db advisors --fail-on warn` → `supabase test db` (both `--fail-on` flags default to `none`, which prints findings and passes)
     - when `test/integration/` exists: `flutter test --tags integration` inside the `toolchain` image with `--network host` (added by the first module that has integration tests)
 - **Local Supabase project** from `supabase init`:
-  - `supabase/config.jsonc` (what CLI 3.7.0 writes): project id `wheres-my-money-tracker`; auth `site_url` `http://localhost:3000`, with that URL in the redirect allow list; local emails go to `local_smtp` (the CLI v3 name)
+  - `supabase/config.jsonc` (what CLI 3.7.0 writes): project id `wheres-my-money-tracker`; auth `site_url` `http://localhost:3000`, with that URL in the redirect allow list; local emails go to `local_smtp` (the CLI v3 name); `api.auto_expose_new_tables` is `false`, so a table needs an explicit `grant`, as on hosted projects
   - `supabase/seed.sql` (empty for now)
-  - `supabase/tests/000_rls_guard.test.sql`: fails if any table in `public` has RLS disabled, or any view in `public` lacks `security_invoker = true`
+  - `supabase/tests/000_rls_guard.test.sql`: in the schemas the Data API exposes (`public`, `graphql_public`), fails if any table has RLS disabled, any view lacks `security_invoker = true`, or any function is `security definer`
 - **Environments and config:**
   - `config/local.example.json` (placeholders), `config/staging.json` and `config/prod.json` (public URL + publishable key, each filled once its project exists; `prod.json` keeps placeholders until launch)
   - keys: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (`auth` adds `GOOGLE_WEB_CLIENT_ID`)
@@ -69,14 +69,14 @@ The app itself stays the `flutter create` template in this stage.
   - `android/app/build.gradle.kts` release `signingConfig` reads `key.properties` locally or env vars in CI; a debug build never needs them
   - `android/app/src/debug/` network security config allows cleartext only to `127.0.0.1` and `localhost`, for `adb reverse` to the local stack
   - nothing under `src/main` or `src/release` allows cleartext
-- **Dependabot** `.github/dependabot.yml`: `pub`, `github-actions` and `docker`, weekly, one dependency per PR.
+- **Dependabot** `.github/dependabot.yml`: `pub`, `github-actions` and `docker`, weekly, one dependency per PR, with a 7-day cooldown.
 
 **Developer setup** (interventions; agents write the brief with exact steps):
 
 | What | Needed by |
 |---|---|
 | Staging is the free Supabase project `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`, `us-east-1`), created 2026-12-22; its URL and publishable key are public | done |
-| Create a scoped Supabase access token limited to that project. If the account has no scoped tokens, skip it: `deploy-db` then connects through the session pooler with the database password | `deploy-db` first run |
+| Create a scoped Supabase access token limited to that project, with Project Settings: Read and Connection Pooling: Read. `deploy-db` needs it to look up the pooler host. A full-access token is never used | `deploy-db` first run |
 | GitHub environment `staging` (deployment branch `dev`) with `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` | `deploy-db` first run |
 | Upload keystore made with `keytool`, kept outside the repo and backed up in a password manager. Losing it means phones must uninstall and reinstall; app data lives on the server | `release` first run |
 | GitHub environment `production` (tags `v*`, required reviewer: the developer) with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `release` first run |
@@ -132,7 +132,7 @@ The first five fit in one brief at the start of the stage. None of them blocks w
    - a canary file containing one of the first secret scan's plain-word patterns (`tool/secret_scan.sh`) fails `flutter` at the secret scan (a key-shaped fake could be blocked by GitHub push protection before CI sees it)
    - the PR title `update stuff` fails the title check
    - an unpinned `uses: actions/checkout@v4` fails `check_pins.sh`
-6. **AC-OPS-6:** `supabase test db` passes locally and in `rules`. A local, uncommitted migration that creates a `public` table without RLS, or a `public` view without `security_invoker`, makes the guard test fail.
+6. **AC-OPS-6:** `supabase test db` passes locally and in `rules`. A local, uncommitted migration that creates a `public` table without RLS, a `public` view without `security_invoker`, or a `security definer` function in `public`, makes the guard test fail.
 7. **AC-OPS-7:** the `web` image runs as a non-root user. `GET /` and `GET /journal/42` both return 200 with `index.html`, and both responses carry the three security headers (CI smoke test).
 8. **AC-OPS-8:** with a dummy `config/local.json`, `android/key.properties` and `supabase/.env` in the working tree, none of them appears in any image stage (`find` inside the `ci` and `web` images), and `docker history` shows no secret values.
 9. **AC-OPS-9:** the debug network security config allows cleartext only to `127.0.0.1` and `localhost`. `src/main` and `src/release` contain no cleartext permission and no `usesCleartextTraffic`.
