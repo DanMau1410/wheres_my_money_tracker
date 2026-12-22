@@ -69,14 +69,14 @@ The app itself stays the `flutter create` template in this stage.
   - `android/app/build.gradle.kts` release `signingConfig` reads `key.properties` locally or env vars in CI; a debug build never needs them
   - `android/app/src/debug/` network security config allows cleartext only to `127.0.0.1` and `localhost`, for `adb reverse` to the local stack
   - nothing under `src/main` or `src/release` allows cleartext
-- **Dependabot** `.github/dependabot.yml`: `pub`, `github-actions` and `docker`, weekly, one dependency per PR.
+- **Dependabot** `.github/dependabot.yml`: `pub`, `github-actions` and `docker`, weekly, one dependency per PR, with a 7-day cooldown.
 
 **Developer setup** (interventions; agents write the brief with exact steps):
 
 | What | Needed by |
 |---|---|
 | Staging is the free Supabase project `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`, `us-east-1`), created 2026-12-22; its URL and publishable key are public | done |
-| Create a scoped Supabase access token limited to that project. If the account has no scoped tokens, skip it: `deploy-db` then connects through the session pooler with the database password | `deploy-db` first run |
+| Create a scoped Supabase access token limited to that project, with Project Settings: Read and Connection Pooling: Read. `deploy-db` needs it to look up the pooler host. A full-access token is never used | `deploy-db` first run |
 | GitHub environment `staging` (deployment branch `dev`) with `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` | `deploy-db` first run |
 | Upload keystore made with `keytool`, kept outside the repo and backed up in a password manager. Losing it means phones must uninstall and reinstall; app data lives on the server | `release` first run |
 | GitHub environment `production` (tags `v*`, required reviewer: the developer) with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `release` first run |

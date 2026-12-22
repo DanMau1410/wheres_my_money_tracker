@@ -213,7 +213,7 @@ Debug builds read neither. The template's signing `TODO` goes.
   - on `push` to `dev` only; `permissions: contents: read`; environment `staging`
   - `concurrency` for staging that never cancels a running deploy
   - checkout, `supabase/setup-cli` with `version: 3.7.0`, then `supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes`, with the secrets passed as step env
-  - if I-1 comes back with "no scoped tokens", or the token is refused: use the session-pooler connection string as `--remote`, built from the ref and the URL-encoded password ([plan.md, decision 7](plan.md#decisions))
+  - if I-1 comes back with "no scoped tokens", or the token is refused: use the session-pooler connection string as `--remote`, with the pooler host from the dashboard's Connect panel, the ref and the URL-encoded password ([plan.md, decision 7](plan.md#decisions))
 
 **Acceptance criteria:**
 - [x] `deploy-db.yml` declares `contents: read`, runs only on `dev`, and names the project explicitly (AC-OPS-12)

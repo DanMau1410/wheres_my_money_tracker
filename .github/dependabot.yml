@@ -6,6 +6,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A release has a week to be found bad before agents can merge it into a branch that deploys.
+    cooldown:
+      default-days: 7
     target-branch: dev
     commit-message:
       prefix: build
@@ -15,6 +18,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A release has a week to be found bad before agents can merge it into a branch that deploys.
+    cooldown:
+      default-days: 7
     target-branch: dev
     commit-message:
       prefix: ci
@@ -24,6 +30,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A release has a week to be found bad before agents can merge it into a branch that deploys.
+    cooldown:
+      default-days: 7
     target-branch: dev
     commit-message:
       prefix: build

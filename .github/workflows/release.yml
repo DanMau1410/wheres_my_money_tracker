@@ -80,6 +80,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          : "${ANDROID_KEYSTORE_PASSWORD:?secret is empty or not set}" \
+            "${ANDROID_KEY_ALIAS:?secret is empty or not set}" "${ANDROID_KEY_PASSWORD:?secret is empty or not set}"
           docker run --rm --network none \
             -v "$GITHUB_WORKSPACE/build/app/outputs/flutter-apk:/apk" \
             -v "$RUNNER_TEMP/upload.jks:/run/upload.jks:ro" \

@@ -2,13 +2,20 @@
 
 What agents need from the developer, open ones first. Format and rules: [WORKFLOW.md section 6](../specs/WORKFLOW.md#6-interventions).
 
-## I-1 · Add `rules` to the required checks (rest of the staging setup is done)
+## I-1 · Set the staging token, and require `rules`
 
 **Being built:** the `rules` check, which runs the database lint, advisors and security tests on every PR (Stage 0, `devops`).
-**Why you:** only you change rulesets.
-**Blocked:** the stage close. **Still running:** everything else.
+**Why you:** only you change secrets and rulesets.
+**Blocked:** the first staging deploy (it failed on 2026-12-22) and the stage close. **Still running:** everything else.
 
-6. **Do now: `rules` went green on `dev` on 2026-12-22.** open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. Any earlier, and every PR would wait for a check that doesn't exist yet.
+**Do first: give the staging token a value.** The first deploy failed because `SUPABASE_ACCESS_TOKEN` reached the job empty. Nothing was changed on staging.
+
+1. In [Access tokens](https://supabase.com/dashboard/account/tokens), delete `wmmt-staging-deploy` if it's there (its value can't be shown again). Generate a new one with that name, limited to the project `finance_tracker`, with **Project Settings: Read** and **Connection Pooling: Read**. Copy it, and note its expiry date.
+2. In [Environments](https://github.com/DanMau1410/wheres_my_money_tracker/settings/environments), open **staging**, press the pencil next to `SUPABASE_ACCESS_TOKEN`, paste, and choose **Update secret**. Don't paste it into the chat.
+
+**Then these** (numbered as in earlier messages):
+
+6. **Do now: `rules` went green on `dev` on 2026-12-22.** Open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. In **Dev PR only**, also tick **Require branches to be up to date before merging**, so two changes that pass alone can't combine into a broken `dev`.
 
 7. **Recommended, any time: close sign-ups on staging until Stage 2.** The URL and publishable key are public, and staging currently lets anyone create an account (read from its auth settings on 2026-12-22). In [Sign In / Providers](https://supabase.com/dashboard/project/quvwdefoeysoxhjpzxrw/auth/providers), turn off **Allow new users to sign up** and save. Stage 2 turns it back on together with the allowlist. Skipping this blocks nothing.
 
@@ -18,11 +25,9 @@ What agents need from the developer, open ones first. Format and rules: [WORKFLO
 
 10. **Before the tag `v0.0.0`: lock release tags.** Open [Rulesets](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules), then **New ruleset › New tag ruleset**. Name `Release tags`, enforcement **Active**, target **Include by pattern** `v*`, rules **Restrict updates** and **Restrict deletions** only, empty bypass list. Create it.
 
-11. **Check the access token's reach.** In [Access tokens](https://supabase.com/dashboard/account/tokens), `wmmt-staging-deploy` should list only the project `finance_tracker`. If it reaches anything more, delete it, create it again as in step 2 of the first setup, and run `gh secret set SUPABASE_ACCESS_TOKEN --env staging`.
-
 12. **Decide about [PR 12](https://github.com/DanMau1410/wheres_my_money_tracker/pull/12),** the todo prototype another of your sessions opened into `dev`. **Recommended: close it.** Its `todos` table is in no spec, and once the deploy workflow is in `dev`, any migration merged there goes to staging. It can't merge as it stands (conflicts, red secret scan on three setting names). Its branch stays either way. If you'd rather have it, it needs a spec change and your approval first.
 
-**Then reply:** `rules added` (and `integration disconnected` for step 8). Agents check both rulesets, and that new commits get no Supabase check.
+**Then reply:** `token set` and `rules added`. Agents re-run the deploy and check both rulesets.
 
 **Steps 1–5, done 2026-12-22** (confirmed read-only): environment `staging` (branch `dev` only) with `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`; environment `production` (`v*` tags only, your approval required) with the four `ANDROID_*` secrets; no repository-level secrets.
 
