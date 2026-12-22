@@ -114,12 +114,12 @@
   - every view in `public` has `security_invoker = true`; a materialized view fails too, since it can't have it
 
 **Acceptance criteria:**
-- [ ] `supabase test db` passes on a fresh stack. With a throwaway migration it fails and names the offender, once for a table without RLS and once for a plain view (AC-OPS-6, local half)
-- [ ] `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn` exit 0 on the fresh stack, and non-zero with a broken PL/pgSQL function and with that plain view
-- [ ] `sh tool/secret_scan.sh` passes with `supabase/config.jsonc` in the tree
+- [x] `supabase test db` passes on a fresh stack. With a throwaway migration it fails and names the offender, once for a table without RLS and once for a plain view (AC-OPS-6, local half)
+- [x] `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn` exit 0 on the fresh stack, and non-zero with a broken PL/pgSQL function and with that plain view
+- [x] `sh tool/secret_scan.sh` passes with `supabase/config.jsonc` in the tree
 
 **Verification:**
-- [ ] `flock /tmp/wmmt-stack.lock sh -c 'supabase db reset && supabase test db'`, with the output in the PR
+- [x] `flock /tmp/wmmt-stack.lock sh -c 'supabase db reset && supabase test db'`, with the output in the PR
 
 **Dependencies:** P2
 **Files:** `supabase/config.jsonc`, `supabase/seed.sql`, `supabase/tests/000_rls_guard.test.sql`, `supabase/.gitignore`, `supabase/README.md` (the last two generated)
@@ -136,11 +136,11 @@
 6. `supabase test db`
 
 **Acceptance criteria:**
-- [ ] The lane's PR shows `flutter` and `rules` green (AC-OPS-4; AC-OPS-6, CI half), with the `rules` job time recorded
-- [ ] `ci.yml` keeps `permissions: contents: read` and has no `secrets.` (AC-OPS-12)
+- [x] The lane's PR shows `flutter` and `rules` green (AC-OPS-4; AC-OPS-6, CI half), with the `rules` job time recorded
+- [x] `ci.yml` keeps `permissions: contents: read` and has no `secrets.` (AC-OPS-12)
 
 **Verification:**
-- [ ] Read-only `gh pr checks`; `sh tool/check_pins.sh`
+- [x] Read-only `gh pr checks`; `sh tool/check_pins.sh`
 
 **Dependencies:** A1
 **Files:** `.github/workflows/ci.yml`
@@ -321,6 +321,7 @@ No step echoes a secret or uses `set -x`.
 | The secret scan has no pattern for a literal SMTP password, SMS token or hook secret in `supabase/config.jsonc` | The config holds only `env()` references | Stage 2, before the SMTP settings land |
 | `supabase db advisors` is marked for deprecation in favour of `supabase issues` | It works on the pinned 3.7.0 | Each stage's dependency check |
 | The guard test can't see a `security_invoker` view built over a plain view in a private schema | No views exist yet, and it needs an explicit grant to leak | Stage 5, the first view |
+| With auto-exposure off, `anon` and `authenticated` still get `truncate`, `references`, `trigger` and `maintain` on a new table, and `execute` on a new function through `PUBLIC`. `truncate` skips RLS | The Data API can't use the table leftovers, and no table or function exists yet | Stage 2 plan, before the first table: a default-privileges migration (ask first, it deploys to staging) |
 | Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
 
 ---

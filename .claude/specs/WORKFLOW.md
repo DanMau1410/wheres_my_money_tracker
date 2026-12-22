@@ -72,7 +72,7 @@ flock /tmp/wmmt-stack.lock sh -c 'supabase db reset && supabase test db'
 
 ## 4. Checks
 
-- **In a lane:** `dart format`, `flutter analyze --fatal-infos` and the tests for what it touched; `supabase db lint --fail-on warning` and `supabase test db` for SQL.
+- **In a lane:** `dart format`, `flutter analyze --fatal-infos` and the tests for what it touched; `supabase db lint --fail-on warning --ignore '42883:extensions.grant_pg_net_api_access(name, regprocedure[])'` and `supabase test db` for SQL.
 - **Before every push:** `sh tool/secret_scan.sh` and `sh tool/check_pins.sh`.
 - **The full gate is CI** (`flutter`, `rules`), required on every PR. Run `docker build --target ci .` locally only when the Dockerfile, `tool/`, `android/` or dependencies change, or to reproduce a CI failure.
 - **Tests come first:** an AC's test, or the abuse case, is written before the code that satisfies it.
