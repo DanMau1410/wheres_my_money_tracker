@@ -49,6 +49,20 @@ jobs:
           cd "$RUNNER_TEMP/web"
           zip -qr ../web.zip .
 
+      # Gradle runs third-party plugins, so this container gets no key and no signing values, and it
+      # can't rewrite .git, which later steps read on the runner. With no key the APK is unsigned.
+      - name: Build the unsigned APK
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/app" \
+            -v "$GITHUB_WORKSPACE/.git:/app/.git:ro" \
+            -e APP_ENV -e GITHUB_RUN_NUMBER \
+            wmmt-toolchain bash -euc '
+              flutter pub get --enforce-lockfile
+              flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
+                --dart-define-from-file="config/$APP_ENV.json"
+            '
+
       - name: Decode the upload keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -58,25 +72,24 @@ jobs:
           umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
 
-      # `-e NAME` without a value copies the variable, so no secret appears on a command line.
-      - name: Build and verify the signed APK
+      # The key only meets apksigner from the image, with no network and nothing of the workspace but
+      # the APK's folder. `-e NAME` without a value copies the variable, so no secret is on a command line.
+      - name: Sign and verify the APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/app" \
+          docker run --rm --network none \
+            -v "$GITHUB_WORKSPACE/build/app/outputs/flutter-apk:/apk" \
             -v "$RUNNER_TEMP/upload.jks:/run/upload.jks:ro" \
-            -e ANDROID_KEYSTORE_PATH=/run/upload.jks \
             -e ANDROID_KEYSTORE_PASSWORD -e ANDROID_KEY_ALIAS -e ANDROID_KEY_PASSWORD \
-            -e APP_ENV -e GITHUB_RUN_NUMBER \
             wmmt-toolchain bash -euc '
-              flutter pub get --enforce-lockfile
-              flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
-                --dart-define-from-file="config/$APP_ENV.json"
-              "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
-                build/app/outputs/flutter-apk/app-release.apk
+              apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+              "$apksigner" sign --ks /run/upload.jks --ks-key-alias "$ANDROID_KEY_ALIAS" \
+                --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+                /apk/app-release.apk
+              "$apksigner" verify --print-certs /apk/app-release.apk
             '
 
       - name: Delete the keystore
@@ -87,5 +100,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
+          # Staging builds are test builds, so they never count as the latest release.
+          [ "$APP_ENV" = staging ] && prerelease=true || prerelease=false
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease="$prerelease" --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes \
             build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/web.zip"

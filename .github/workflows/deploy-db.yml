@@ -31,6 +31,7 @@ jobs:
       # An empty ref would become a bare --remote, and an empty password would make the CLI try to
       # create a login role. The token is for looking up the pooler host: the database's own host is
       # IPv6-only, which the runner can't reach.
+      # So "IPv6 is not supported on your current network" here usually means a refused or expired token.
       - name: Push new migrations to staging
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
