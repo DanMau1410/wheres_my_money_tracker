@@ -258,7 +258,7 @@ No step echoes a secret or uses `set -x`.
 ### Checkpoint C
 - [x] I-1 steps 1–5 confirmed read-only before the merge: both environments with their branch and tag rules, the reviewer on `production`, and the names of the seven secrets
 - [ ] Merged; the push run and the staging deploy on `dev` are green
-- [ ] Worktrees and lane branches removed
+- [x] Worktrees and lane branches removed
 
 ---
 
@@ -313,16 +313,20 @@ No step echoes a secret or uses `set -x`.
 
 | Finding | Why it waits | Review |
 |---|---|---|
-| `INTERNET` permission is declared only in the debug and profile manifests, not in `src/main`. A release build may have no network access | The Stage 0 app makes no network calls. AC-FND-11 (release build against staging) needs it | Stage 1 plan |
+| `INTERNET` permission is declared only in the debug and profile manifests, not in `src/main`. A release build may have no network access | The Stage 0 app makes no network calls. AC-FND-11 (release build against staging) needs it | Stage 1, T3 |
 | The `flutter` job downloads Gradle plugins on every run and failed once on a Maven Central 429 (2026-12-22, PR #7). A re-run clears it | Seen once; a dependency cache costs more upload time than it saves (decision of 2026-11-20) | If it happens again |
-| Android's network security config doesn't limit Dart's own HTTP, so HTTPS-only in release rests on the configured URL | Stage 0's app makes no network calls and release builds have no `INTERNET` permission | Stage 1, in the slice that adds `INTERNET`: `AppConfig` rejects a non-`https` URL in release, and the app runs in a zone with `#flutter.io.allow_http: false` |
-| `gradle-wrapper.properties` has no `distributionSha256Sum` | The release build runs without the signing key (PR #9), so a tampered Gradle can't read it | Stage 1 plan |
+| Android's network security config doesn't limit Dart's own HTTP, so HTTPS-only in release rests on the configured URL | Stage 0's app makes no network calls and release builds have no `INTERNET` permission | Stage 1, T3 |
+| `gradle-wrapper.properties` has no `distributionSha256Sum` | The release build runs without the signing key (PR #9), so a tampered Gradle can't read it | Stage 1, T1 |
 | The local auth defaults from `supabase init` are weak (no email confirmation, 6-character passwords, no re-check on password change, 1 s resend) | Local stack only; `auth` owns these settings and SPEC-auth sets the first two | Stage 2 plan, all four |
 | The secret scan has no pattern for a literal SMTP password, SMS token or hook secret in `supabase/config.jsonc` | The config holds only `env()` references | Stage 2, before the SMTP settings land |
 | `supabase db advisors` is marked for deprecation in favour of `supabase issues` | It works on the pinned 3.7.0 | Each stage's dependency check |
 | The guard test can't see a `security_invoker` view built over a plain view in a private schema | No views exist yet, and it needs an explicit grant to leak | Stage 5, the first view |
 | With auto-exposure off, `anon` and `authenticated` still get `truncate`, `references`, `trigger` and `maintain` on a new table, and `execute` on a new function through `PUBLIC`. `truncate` skips RLS. Staging's own default privileges weren't read either (the config only sets the local stack). And once `private` exists, a public `security_invoker` view or `begin atomic` function can wrap a `private` definer function past the guard, until `execute` is revoked from `public` by default | The Data API can't use the table leftovers, and no table or function exists yet | Stage 2 plan, before the first table: a default-privileges migration (ask first, it deploys to staging) |
-| Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
+| Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1, T1 |
+| Flutter 3.50.4 (stable since 2026-12-21) is newer than the pinned 3.47.6 | A day old at the stage close, and upgrading means upgrading the developer's laptop too | Stage 2 plan |
+| `ubuntu:24.04` has a newer digest than the pin | Build container only. Dependabot proposes it once `dependabot.yml` is on `main` | Stage 1 close |
+| Android command-line tools `15859902` are pinned; the newest archive listed is `17093898` (its channel wasn't checked) | Build tool, checksum-pinned, and Dependabot doesn't cover it | Stage 1 close |
+| `cupertino_icons` 1.0.9 → 2.0.0, and the locked `meta` and `vector_math` are behind | Nothing uses `cupertino_icons`, so T1 removes it; T1 also re-resolves the lockfile | Stage 1, T1 |
 
 ---
 
