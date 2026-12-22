@@ -1,0 +1,91 @@
+# Builds a draft GitHub Release from a v* tag the developer pushes (SPEC-devops.md, Release).
+# The job sits in `production`, so no signing secret is readable until the developer approves it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # v0.* and release candidates are test builds on staging. Every other tag is for production,
+      # and stops here until launch fills config/prod.json.
+      - name: Pick the environment config
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v0.*|*-rc.[0-9]*) app_env=staging ;;
+            *) app_env=prod ;;
+          esac
+          if grep -q REPLACE_WITH "config/$app_env.json"; then
+            echo "::error::config/$app_env.json still has placeholders"
+            exit 1
+          fi
+          echo "APP_ENV=$app_env" >> "$GITHUB_ENV"
+
+      # The image's user gets the runner's UID and GID, so it can read the keystore and write build/.
+      - name: Build the toolchain image
+        run: docker build --target toolchain --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t wmmt-toolchain .
+
+      # Before the keystore exists: this runs the whole quality gate on the tagged code, from a
+      # checkout the APK build hasn't written to.
+      - name: Build the web bundle
+        run: |
+          docker build --target build-web --build-arg APP_ENV="$APP_ENV" \
+            --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t wmmt-build-web .
+          docker cp "$(docker create wmmt-build-web):/app/build/web" "$RUNNER_TEMP/web"
+          cd "$RUNNER_TEMP/web"
+          zip -qr ../web.zip .
+
+      - name: Decode the upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          # Checked on its own line: inside the pipe, a failure wouldn't stop the step.
+          : "${ANDROID_KEYSTORE_BASE64:?secret is not set}"
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+
+      # `-e NAME` without a value copies the variable, so no secret appears on a command line.
+      - name: Build and verify the signed APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/app" \
+            -v "$RUNNER_TEMP/upload.jks:/run/upload.jks:ro" \
+            -e ANDROID_KEYSTORE_PATH=/run/upload.jks \
+            -e ANDROID_KEYSTORE_PASSWORD -e ANDROID_KEY_ALIAS -e ANDROID_KEY_PASSWORD \
+            -e APP_ENV -e GITHUB_RUN_NUMBER \
+            wmmt-toolchain bash -euc '
+              flutter pub get --enforce-lockfile
+              flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
+                --dart-define-from-file="config/$APP_ENV.json"
+              "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+                build/app/outputs/flutter-apk/app-release.apk
+            '
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
+            build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/web.zip"
