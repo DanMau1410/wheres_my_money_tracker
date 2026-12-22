@@ -47,7 +47,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Secrets and machine-local config: never commit real values (dev_rules §9).
+# Secrets and machine-local config: never commit real values (.claude/specs/SECURITY.md).
 # The Supabase CLI v3 reads .env files from both supabase/ and the project root.
 config/local.json
 .env
@@ -60,8 +60,9 @@ key.properties
 *.pem
 *.key
 
-# Per-slice handoff, overwritten every slice; its content goes into the PR description.
-.claude/specs/REVIEW.md
+# Local state the Supabase CLI writes (linked project ref, pooler URL, branch).
+supabase/.temp/
+supabase/.branches/
 
 # Desktop platforms are not built in v1: keep their generated plugin registrants out.
 **/linux/flutter/generated_plugin_registrant.*

@@ -29,7 +29,7 @@ The app itself stays the `flutter create` template in this stage.
     - **`ci-report`:** `FROM scratch` holding `coverage/lcov.info`, so CI exports coverage from the same build
     - **`build-web`:** `flutter build web --release --no-web-resources-cdn --dart-define-from-file=config/APP_ENV.json` (`APP_ENV` = `staging` or `prod`); CanvasKit is served from the image, so the CSP can stay `'self'`
     - **`web`:** `nginxinc/nginx-unprivileged:stable-alpine` pinned by digest, port 8080; `docker/nginx.conf` falls back to `index.html` for unknown paths (go_router) and sends `Content-Security-Policy` (with `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`
-  - `.dockerignore` keeps secrets and machine-local files out, so the build context matches a fresh clone: `.git`, `.dart_tool/`, `build/`, `coverage/`, `.idea/`, `.claude/`, `config/local.json`, `**/.env`, `**/.env.*` (except `.env.example`), `supabase/.temp/`, `**/key.properties`, `android/local.properties`, `android/.gradle/`, `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar`, `**/*.jks`, `**/*.keystore`, `**/*.p12`, `**/*.pem`, `**/*.key`, `ios/`, `macos/`, `linux/`, `windows/`
+  - `.dockerignore` keeps secrets and machine-local files out, so the build context matches a fresh clone: `.git`, `.dart_tool/`, `build/`, `coverage/`, `.idea/`, `.claude/`, `config/local.json`, `**/.env`, `**/.env.*` (except `.env.example`), `supabase/.temp/`, `supabase/.branches/`, `**/key.properties`, `android/local.properties`, `android/.gradle/`, `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar`, `**/*.jks`, `**/*.keystore`, `**/*.p12`, `**/*.pem`, `**/*.key`, `ios/`, `macos/`, `linux/`, `windows/`
 - **Scripts** in `tool/` (the same scripts run locally and in CI):
   - `secret_scan.sh`: both scans for [SECURITY.md](SECURITY.md#secrets), and the only home of their patterns; exits non-zero on any hit and prints file names only
   - `check_coverage.sh MIN`: reads `coverage/lcov.info`, excludes generated l10n, fails below MIN%
@@ -43,10 +43,10 @@ The app itself stays the `flutter create` template in this stage.
     - PR-title Conventional Commits check, a shell regex on the title: `^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .+`
     - `docker build --target web --build-arg APP_ENV=staging`, then a smoke test with `curl`: `/` and `/journal/42` return 200 with the headers above
   - **Job `rules`:**
-    - Supabase CLI 3.7.0 on the runner → `supabase start` → `supabase db lint` → `supabase db advisors` (if it can fail on findings, decided in Stage 0) → `supabase test db`
+    - Supabase CLI 3.7.0 on the runner → `supabase start` → `supabase db lint --fail-on warning` → `supabase db advisors --fail-on warn` → `supabase test db` (both `--fail-on` flags default to `none`, which prints findings and passes)
     - when `test/integration/` exists: `flutter test --tags integration` inside the `toolchain` image with `--network host` (added by the first module that has integration tests)
 - **Local Supabase project** from `supabase init`:
-  - `supabase/config.toml`: project id `wheres-my-money-tracker`; auth `site_url` `http://localhost:3000`, with that URL in the redirect allow list; local emails go to `[local_smtp]` (the CLI v3 name)
+  - `supabase/config.jsonc` (what CLI 3.7.0 writes): project id `wheres-my-money-tracker`; auth `site_url` `http://localhost:3000`, with that URL in the redirect allow list; local emails go to `local_smtp` (the CLI v3 name)
   - `supabase/seed.sql` (empty for now)
   - `supabase/tests/000_rls_guard.test.sql`: fails if any table in `public` has RLS disabled, or any view in `public` lacks `security_invoker = true`
 - **Environments and config:**
@@ -56,8 +56,9 @@ The app itself stays the `flutter create` template in this stage.
     - `config/local.json`
     - `.env` and `.env.*`, except `.env.example` (the Supabase CLI v3 reads env files from both `supabase/` and the root)
     - `key.properties`, `*.jks`, `*.keystore`, `*.p12`, `*.pem`, `*.key`
+    - `supabase/.temp/` and `supabase/.branches/`
 - **CD** `.github/workflows/deploy-db.yml`:
-  - push to `dev` → `supabase db push --remote=PROJECT_REF --yes` with environment `staging` (CLI v3: no `link` step, and changes to a hosted project need `--yes`)
+  - push to `dev` → `supabase db push --remote=PROJECT_REF --password … --yes` with environment `staging` (CLI v3: no `link` step, and changes to a hosted project need `--yes`)
   - secrets are scoped to that environment
   - the `main` → production half is added at [launch](#launch-production)
 - **Release** `.github/workflows/release.yml`, on a tag `v*` pushed by the developer, in the `toolchain` image. The job runs in environment `production`, so it waits for the developer's approval before the signing secrets are used:
@@ -74,8 +75,8 @@ The app itself stays the `flutter create` template in this stage.
 
 | What | Needed by |
 |---|---|
-| Create the free Supabase project `wmmt-staging`; give agents its URL and publishable key (public) | `deploy-db` first run |
-| Create a scoped Supabase access token limited to that project | `deploy-db` first run |
+| Staging is the free Supabase project `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`, `us-east-1`), created 2026-12-22; its URL and publishable key are public | done |
+| Create a scoped Supabase access token limited to that project. If the account has no scoped tokens, skip it: `deploy-db` then connects through the session pooler with the database password | `deploy-db` first run |
 | GitHub environment `staging` (deployment branch `dev`) with `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` | `deploy-db` first run |
 | Upload keystore made with `keytool`, kept outside the repo and backed up in a password manager. Losing it means phones must uninstall and reinstall; app data lives on the server | `release` first run |
 | GitHub environment `production` (tags `v*`, required reviewer: the developer) with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `release` first run |
@@ -136,7 +137,7 @@ The first five fit in one brief at the start of the stage. None of them blocks w
 8. **AC-OPS-8:** with a dummy `config/local.json`, `android/key.properties` and `supabase/.env` in the working tree, none of them appears in any image stage (`find` inside the `ci` and `web` images), and `docker history` shows no secret values.
 9. **AC-OPS-9:** the debug network security config allows cleartext only to `127.0.0.1` and `localhost`. `src/main` and `src/release` contain no cleartext permission and no `usesCleartextTraffic`.
 10. **AC-OPS-10:** a push to `dev` runs `deploy-db` against staging and succeeds. **At launch:** a push to `main` waits for approval on `production`, then succeeds.
-11. **AC-OPS-11:** pushing tag `v0.0.0` waits for approval on `production`, then creates a draft release with `app-release.apk` and `web.zip`. `apksigner verify --print-certs` shows the upload certificate. The APK installs with `adb install -r` over the previous build on the phone.
+11. **AC-OPS-11:** pushing tag `v0.0.0` waits for approval on `production`, then creates a draft release with `app-release.apk` and `web.zip`. `apksigner verify --print-certs` shows the upload certificate. The APK installs on the phone; from `v0.1.0`, `adb install -r` upgrades over the previous build (`v0.0.0` is the first one signed with the upload key).
 12. **AC-OPS-12:** every workflow declares `permissions: contents: read` (or narrower, except the release job's `contents: write`). No `pull_request` job references `secrets.`.
 13. **AC-OPS-13:** GitHub shows Dependabot active for `pub`, `github-actions` and `docker`.
 14. **AC-OPS-14:** a read-only `gh api repos/DanMau1410/wheres_my_money_tracker/rulesets` shows both rulesets with the required checks. `Main PR` allows merge commits.
@@ -167,4 +168,4 @@ C merges after B, because the release build needs B's signing config, and after 
 ## Open questions
 
 1. ~~Supabase CLI version to pin~~ **3.7.0**, the version installed on the laptop on 2026-12-22 (it was 3.2.0). Lane A checks every command here against `--help` before using it.
-2. Project names. **Default:** `wmmt-staging` and `wmmt-production`. Any names work, since only the project refs go into secrets.
+2. ~~Project names~~ Staging is `finance_tracker`. **Default** for production: `wmmt-production`. Any names work, since only the project refs go into secrets.

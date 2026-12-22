@@ -1,12 +1,327 @@
 # Stage 0 Tasks: `devops`
 
-> Plan: [plan.md](plan.md) · Spec: [SPEC-devops.md](../specs/SPEC-devops.md) · Gate = `docker build --target ci .` + both secret scans (dev_rules §9); from Slice 3 also `supabase test db`
+> Plan: [plan.md](plan.md) · Spec: [SPEC-devops.md](../specs/SPEC-devops.md) · Developer's steps: [interventions.md](interventions.md)
+> **Slices 1 and 2 are done. The rest was re-cut into lanes and approved on 2026-12-22 ([plan.md](plan.md)). Start at P1.**
+> In the finished slices, `dev_rules §9` means [SECURITY.md](../specs/SECURITY.md), "you" is the developer, "Claude" is the agents, and REVIEW was the handoff file that PR descriptions replaced.
 
-> **Paused 2026-12-22: don't build from this file yet.** The remaining work (Slices 3–5 and the stage close) still describes the old workflow. The new specs are approved; the next step is a planning session that re-cuts this work into parallel lanes: [WORKFLOW.md](../specs/WORKFLOW.md), [SPEC-devops.md › Delivery lanes](../specs/SPEC-devops.md#delivery-lanes). Ticked boxes stay valid; `dev_rules §9` now means [SECURITY.md](../specs/SECURITY.md).
+**Every task below also has to meet these,** so they aren't repeated in each one:
+- the merge conditions in [WORKFLOW.md section 5](../specs/WORKFLOW.md#5-merging-into-dev): green CI on a head that contains `dev`, a code review and a security review by agents that didn't write it, and evidence per AC in the PR description
+- `sh tool/secret_scan.sh` and `sh tool/check_pins.sh` pass before every push
+- every throwaway file or migration is deleted once its failure is recorded
 
 ---
 
-## Before Slice 1 (you)
+# To do
+
+- [x] **Plan approved by the developer** (2026-12-22, in chat)
+
+## Before the lanes (orchestrator)
+
+### P1: Park the todo prototype
+
+**Description:** The main checkout holds an uncommitted prototype and a running local stack that lane A needs out of the way ([plan.md, decision 1](plan.md#decisions)). In this order:
+1. check that no other session is working in this folder
+2. `supabase stop`, which keeps its data volumes
+3. `supabase unlink`, so a bare `--remote` has no target
+4. create the local branch `wip/todos-prototype` and commit only `lib/main.dart`, `pubspec.yaml`, `pubspec.lock` and `supabase/`
+5. switch back to `dev`; the `.claude/` changes come along
+
+**Acceptance criteria:**
+- [x] `git show --stat wip/todos-prototype` lists the prototype's files and nothing from `.claude/`; the branch isn't on `origin`
+- [x] On `dev`, `git status --short` shows only `.claude/` changes and leftover CLI state under `supabase/` (P2 ignores it)
+- [x] No `supabase_*` container is running, and `supabase/.temp/project-ref` is gone
+
+**Verification:**
+- [x] `git status --short`, `git ls-remote --heads origin`, `docker ps`
+
+**Dependencies:** plan approval
+**Files:** none in `dev`
+**Scope:** XS
+
+### P2: Stale references, spec corrections, Docker half of the version pin
+
+**Branch:** `fix/devops-prep`. It also carries this re-cut of `.claude/tasks/`.
+
+**Description:**
+- **`tool/secret_scan.sh`:** the comments point to SECURITY.md, and the exclusion for the deleted `.claude/dev_rules.md` goes. The patterns don't change.
+- **`.gitignore`:** the comment points to SECURITY.md; the `REVIEW.md` block goes; add `supabase/.temp/` and `supabase/.branches/`.
+- **`.dockerignore`:** the comment points to SECURITY.md.
+- **Specs** ([plan.md, decisions 2, 3, 4 and 8](plan.md#decisions)):
+  - SPEC-devops, SPEC-auth and SPEC.md: `supabase/config.toml` becomes `supabase/config.jsonc`
+  - SPEC-devops: the `rules` job uses `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn`
+  - SPEC-devops and SPEC.md: staging is `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`); SPEC.md's current state is updated
+  - SPEC-devops: AC-OPS-11's upgrade install is checked from `v0.1.0`
+- **Version pin, Docker half:** in a scratch clone, set `environment: flutter: 3.48.0` and build the `ci` stage.
+
+**Acceptance criteria:**
+- [x] `grep -nE 'dev_rules|REVIEW' tool/*.sh .gitignore .dockerignore` prints nothing, and both scripts still pass
+- [x] `docker build --target ci .` fails at `flutter pub get` with the wrong pin (AC-OPS-1, Docker half) and passes without it
+- [x] The four spec corrections are in, and `grep -rn 'config\.toml' .claude/specs` prints nothing
+
+**Verification:**
+- [x] The commands above; CI green on the PR
+
+**Dependencies:** P1
+**Files:** `tool/secret_scan.sh`, `.gitignore`, `.dockerignore`, `.claude/specs/SPEC.md`, `.claude/specs/SPEC-devops.md`, `.claude/specs/SPEC-auth.md`, `.claude/tasks/`
+**Scope:** M (small text edits)
+
+### P3: Throwaway PR that proves four failures
+
+**Description:** One PR into `dev`, cut from P2's branch so it tests the edited scan, closed unmerged. Wait for each run to finish before the next push, since a new push cancels the running one.
+
+| Push | Change | Must fail at |
+|---|---|---|
+| 1 | a file with one of the scan's plain-word patterns | Secret scan |
+| 2 | remove it; add a second workflow file, `workflow_dispatch` only, with `uses: actions/checkout@v4` | Pin check |
+| 3 | remove it; set the PR title to `update stuff` before pushing | PR title |
+| 4 | restore the title; mis-format a Dart file | Quality gate, at `dart format` |
+
+**Acceptance criteria:**
+- [x] Pushes 1–3 fail at their step (AC-OPS-5)
+- [x] Push 4 fails at the format step (AC-OPS-3, CI half)
+- [x] The PR is closed, its branch deleted, and the four run links are in P2's PR description, or in lane A's if P2 has already merged
+
+**Verification:**
+- [x] Read-only `gh run view` on each run
+
+**Dependencies:** P2's branch pushed. Can run alongside the lanes
+**Files:** none merged
+**Scope:** XS
+
+### Checkpoint: ready for lanes
+- [ ] P2 merged, and the push run on `dev` is green
+- [ ] Three worktrees cut from `origin/dev`, one per lane
+
+---
+
+## Lane A: Supabase (migration lane), `feat/devops-supabase`
+
+> Read: SPEC-devops (local Supabase project, CI job `rules`), SECURITY.md (RLS policies) · Holds the local stack · One PR for A1 and A2
+
+### A1: Local Supabase project and RLS guard test
+
+**Description:**
+- **`supabase init`** in the worktree. Don't copy anything from `wip/todos-prototype`.
+- **`supabase/config.jsonc`:**
+  - `project_id` is `wheres-my-money-tracker`, set by hand because `init` uses the folder name
+  - `auth.site_url` is `http://localhost:3000`, and `additional_redirect_urls` holds that same URL
+  - `local_smtp` stays as generated
+  - remove the two refresh-token settings and their comment, which trip the secret scan; confirm the running auth container still has rotation on and a 10-second reuse interval
+  - secrets only as `env()` references
+- **`supabase/seed.sql`:** only a comment saying made-up data only.
+- **`supabase/tests/000_rls_guard.test.sql`** (pgTAP), written first and seen failing. When it fails, the output names the table or view:
+  - no table in `public` has RLS disabled
+  - every view in `public` has `security_invoker = true`; a materialized view fails too, since it can't have it
+
+**Acceptance criteria:**
+- [ ] `supabase test db` passes on a fresh stack. With a throwaway migration it fails and names the offender, once for a table without RLS and once for a plain view (AC-OPS-6, local half)
+- [ ] `supabase db lint --fail-on warning` and `supabase db advisors --fail-on warn` exit 0 on the fresh stack, and non-zero with a broken PL/pgSQL function and with that plain view
+- [ ] `sh tool/secret_scan.sh` passes with `supabase/config.jsonc` in the tree
+
+**Verification:**
+- [ ] `flock /tmp/wmmt-stack.lock sh -c 'supabase db reset && supabase test db'`, with the output in the PR
+
+**Dependencies:** P2
+**Files:** `supabase/config.jsonc`, `supabase/seed.sql`, `supabase/tests/000_rls_guard.test.sql`, `supabase/.gitignore`, `supabase/README.md` (the last two generated)
+**Scope:** S
+
+### A2: CI job `rules`
+
+**Description:** Add job `rules` to `ci.yml` (`ubuntu-latest`, `timeout-minutes: 20`). The name never changes, because the rulesets will depend on it.
+1. checkout, pinned like the `flutter` job, with `persist-credentials: false`
+2. `supabase/setup-cli` at the pinned SHA, `version: 3.7.0`
+3. `supabase start`, excluding services the tests don't use (names from `--help`); keep `gotrue`, since it creates the `auth` tables
+4. `supabase db lint --fail-on warning`
+5. `supabase db advisors --fail-on warn`
+6. `supabase test db`
+
+**Acceptance criteria:**
+- [ ] The lane's PR shows `flutter` and `rules` green (AC-OPS-4; AC-OPS-6, CI half), with the `rules` job time recorded
+- [ ] `ci.yml` keeps `permissions: contents: read` and has no `secrets.` (AC-OPS-12)
+
+**Verification:**
+- [ ] Read-only `gh pr checks`; `sh tool/check_pins.sh`
+
+**Dependencies:** A1
+**Files:** `.github/workflows/ci.yml`
+**Scope:** XS
+
+### Checkpoint A
+- [ ] Merged; the push run on `dev` is green with both jobs
+- [ ] The developer is told that I-1 step 6 (`rules` as a required check) is ready
+
+---
+
+## Lane B: Android, `feat/devops-android`
+
+> Read: SPEC-devops (Android), SECURITY.md (App code, Secrets) · Contract: the four env vars in [plan.md](plan.md#lane-map) · Uses a throwaway keystore made outside the repo, never the developer's · One PR for B1 and B2
+
+### B1: Debug-only cleartext to localhost
+
+**Description:** `src/debug/res/xml/network_security_config.xml` allows cleartext only to `127.0.0.1` and `localhost`, and the debug manifest's `<application>` points at it. Nothing changes under `src/main`, and `src/release` isn't created.
+
+**Acceptance criteria:**
+- [ ] The merged debug manifest references the config, and the config names only those two hosts
+- [ ] The merged release manifest has no `networkSecurityConfig` and no `usesCleartextTraffic` (AC-OPS-9)
+
+**Verification:**
+- [ ] Both merged manifests under `build/app/intermediates/`, quoted in the PR
+- [ ] `grep -rn -i cleartext android/app/src/main` prints nothing
+
+**Dependencies:** P2
+**Files:** `android/app/src/debug/AndroidManifest.xml`, `android/app/src/debug/res/xml/network_security_config.xml`
+**Scope:** XS
+
+### B2: Release signing without a debug-key fallback
+
+**Description:** In `android/app/build.gradle.kts`, the release `signingConfig`:
+- reads `android/key.properties` if it exists, otherwise the four env vars from the contract
+- stays unset when neither is there, so a release build is never signed with the debug key
+
+Debug builds read neither. The template's signing `TODO` goes.
+
+**Acceptance criteria:**
+- [ ] With the throwaway keystore, once through `key.properties` and once through env vars, `apksigner verify --print-certs` shows its certificate
+- [ ] With neither, no debug-signed release APK comes out
+- [ ] With dummy `android/key.properties`, `android/upload.jks`, `config/local.json` and `supabase/.env` in the tree, `find` in the `ci` and `web` images finds none of them, and `docker history --no-trunc` shows no secret value (AC-OPS-8)
+
+**Verification:**
+- [ ] `flutter build apk --release`, then `~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
+- [ ] `flock /tmp/wmmt-docker.lock docker build --target ci .` stays green with no key present
+
+**Dependencies:** B1
+**Files:** `android/app/build.gradle.kts`
+**Scope:** S
+
+### Checkpoint B
+- [ ] Merged; the push run on `dev` is green
+- [ ] The throwaway keystore and `key.properties` are deleted from the laptop
+
+---
+
+## Lane C: Delivery, `feat/devops-delivery`
+
+> Read: SPEC-devops (CD, Release, Security) · Contract: the four env vars in [plan.md](plan.md#lane-map) · Both workflows are written and reviewed before any secret exists · One PR for C1 and C2, **merged last**
+
+### C1: Staging config and `deploy-db.yml`
+
+**Description:**
+- **`config/staging.json`** (both values are public):
+  - `SUPABASE_URL`: `https://quvwdefoeysoxhjpzxrw.supabase.co`
+  - `SUPABASE_PUBLISHABLE_KEY`: `sb_publishable_lswUl30QHRGQ5awZ7sEXHQ_Qb1DF5rk`
+- **`deploy-db.yml`:**
+  - on `push` to `dev` only; `permissions: contents: read`; environment `staging`
+  - `concurrency` for staging that never cancels a running deploy
+  - checkout, `supabase/setup-cli` with `version: 3.7.0`, then `supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes`, with the secrets passed as step env
+  - if I-1 comes back with "no scoped tokens", or the token is refused: use the session-pooler connection string as `--remote`, built from the ref and the URL-encoded password ([plan.md, decision 7](plan.md#decisions))
+
+**Acceptance criteria:**
+- [ ] `deploy-db.yml` declares `contents: read`, runs only on `dev`, and names the project explicitly (AC-OPS-12)
+- [ ] `supabase db push --dry-run` against the local stack exits 0 with no migrations, which is what the first deploy will meet
+- [ ] After the merge, `deploy-db` runs against staging and succeeds (AC-OPS-10, staging)
+
+**Verification:**
+- [ ] The dry run under `flock /tmp/wmmt-stack.lock`, once lane A has merged
+- [ ] Read-only `gh run view --log` on the first deploy
+
+**Dependencies:** P2 to start; A, B and I-1 steps 1–5 to merge
+**Files:** `config/staging.json`, `.github/workflows/deploy-db.yml`
+**Scope:** S
+
+### C2: `release.yml`
+
+**Description:** On `push` of tags `v*`, one job in environment `production` with `permissions: contents: write`:
+1. checkout and `setup-buildx`
+2. pick `APP_ENV`: `staging` for `v0.*` and `-rc.N` tags, `prod` otherwise; stop if that config file still contains `REPLACE_WITH`
+3. build the `toolchain` image with the runner's UID and GID
+4. decode the keystore to `$RUNNER_TEMP/upload.jks`
+5. in the toolchain container, with the keystore mounted read-only and the signing values as env vars: `flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"` with that config file, then `apksigner verify`
+6. build `build-web` with the same `APP_ENV` and zip its output to `web.zip`
+7. `gh release create "$GITHUB_REF_NAME" --draft` with `app-release.apk` and `web.zip`
+8. an `always()` step deletes the keystore
+
+No step echoes a secret or uses `set -x`.
+
+**Acceptance criteria:**
+- [ ] **Local rehearsal** after lane B merges: steps 2–6 run by hand in a scratch clone with a throwaway keystore give an APK that `apksigner verify --print-certs` ties to that keystore, and a `web.zip` with `index.html`
+- [ ] The placeholder check stops a `prod` build, since `config/prod.json` still has placeholders
+- [ ] `contents: write` is only on this job, `environment: production` is set, and the keystore cleanup runs even when the build fails (AC-OPS-12)
+
+**Verification:**
+- [ ] Rehearsal output in the PR; `sh tool/check_pins.sh`
+- [ ] The first real run is S2, and the PR says so under "Not verified"
+
+**Dependencies:** P2 to write; B merged to rehearse
+**Files:** `.github/workflows/release.yml`
+**Scope:** S
+
+### Checkpoint C
+- [ ] I-1 steps 1–5 confirmed read-only before the merge: both environments with their branch and tag rules, the reviewer on `production`, and the names of the seven secrets
+- [ ] Merged; the push run and the staging deploy on `dev` are green
+- [ ] Worktrees and lane branches removed
+
+---
+
+## Stage close
+
+### S1: Evidence and the stage PR (orchestrator)
+
+**Description:**
+- `flutter pub outdated`, and the Flutter, base-image, Action and Supabase CLI pins against their latest releases; what isn't upgraded goes under Deferred findings with a reason and a review date
+- a security review of `git diff main...dev` by an agent that built none of it
+- both rulesets checked read-only for `flutter` and `rules` (AC-OPS-14)
+- the stage PR `dev` → `main` with evidence for every AC, a rollback note and a title that passes the title check, such as `chore(devops): close stage 0`
+- the Stage 1 (`app-foundation`) plan, so it goes out in the same brief
+- brief I-2: merge, tag, approve, publish, install on the phone, confirm the keystore backup, decide on the Stage 1 plan
+
+**Acceptance criteria:**
+- [ ] The stage PR is green and lists AC-OPS-1 to AC-OPS-14, each with evidence or "after the tag"
+- [ ] No critical or important security finding is open
+- [ ] I-2 is in `interventions.md` and in chat
+
+**Verification:**
+- [ ] Read-only `gh pr checks` and `gh api repos/DanMau1410/wheres_my_money_tracker/rulesets/ID` for both rulesets
+
+**Dependencies:** Checkpoints A, B and C; P3; I-1 step 6
+**Files:** `.claude/`
+**Scope:** S
+
+### S2: Release `v0.0.0` (developer, through I-2)
+
+**Description:** The developer merges the stage PR with a merge commit, pushes the tag `v0.0.0`, approves the `production` run, publishes the draft and installs the APK. A debug build already on the phone has to be uninstalled first, because its signature differs. Agents check the results read-only.
+
+**Acceptance criteria:**
+- [ ] The tag run waited for approval, then made a draft with `app-release.apk` and `web.zip`; agents confirm the upload certificate with `apksigner` before it's published (AC-OPS-11)
+- [ ] The APK opens on the developer's phone
+- [ ] GitHub shows Dependabot active for `pub`, `github-actions` and `docker` (AC-OPS-13)
+
+**Verification:**
+- [ ] Read-only `gh run view` and `gh release view v0.0.0`; the developer's reply for the phone
+
+**Dependencies:** S1
+**Files:** none
+**Scope:** XS
+
+### Checkpoint: Stage 0 done
+- [ ] Every AC-OPS has its evidence, except AC-OPS-10's production half (launch) and AC-OPS-11's upgrade install (`v0.1.0`)
+- [ ] `main` and `dev` both require `flutter` and `rules`
+- [ ] SPEC.md's current state is updated
+
+---
+
+## Deferred findings
+
+| Finding | Why it waits | Review |
+|---|---|---|
+| `INTERNET` permission is declared only in the debug and profile manifests, not in `src/main`. A release build may have no network access | The Stage 0 app makes no network calls. AC-FND-11 (release build against staging) needs it | Stage 1 plan |
+| The `flutter` job downloads Gradle plugins on every run and failed once on a Maven Central 429 (2026-12-22, PR #7). A re-run clears it | Seen once; a dependency cache costs more upload time than it saves (decision of 2026-11-20) | If it happens again |
+| Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
+
+---
+
+# Done
+
+## Before Slice 1 (developer), done
 
 - Create the rulesets on GitHub:
   - `Dev PR`, targeting `dev`: PR required, squash only, block force-push and deletion
@@ -188,13 +503,11 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 **Acceptance criteria:**
 - [x] The slice PR into `dev` shows `flutter` green; job time and cache hits recorded in REVIEW (AC-OPS-4, `flutter` half). PR #4: 17 min 11 s, all cold (first run). Push to `dev` after the merge: 15 min 16 s, also cold, since a push can't read a PR's cache. Of that, 8–13 min is uploading the layer cache (3.8 GB in use), and the web step re-runs the gate because `out/` lands in the build context. Fix proposed for the next PR
 - [x] `ci.yml` meets AC-OPS-12: `contents: read`, and no `secrets.` anywhere
-- [ ] Throwaway PRs, closed unmerged, fail at the right step (moved into Slice 3, 2026-11-24):
-  - a mis-formatted file (AC-OPS-3)
-  - the canary file, the title `update stuff`, and `uses: actions/checkout@v4` (AC-OPS-5)
-- [ ] GitHub lists the three Dependabot ecosystems (AC-OPS-13). Moved to Task 12: Dependabot reads `dependabot.yml` only from the default branch (`main`), so it starts when `dev` merges into `main` at the stage close, not after this slice's merge
+- Throwaway PRs that fail at the right step (AC-OPS-3, AC-OPS-5) → now P3
+- GitHub lists the three Dependabot ecosystems (AC-OPS-13) → now S2: Dependabot reads `dependabot.yml` only from the default branch (`main`), so it starts when `dev` merges into `main` at the stage close, not after this slice's merge
 
 **Verification:**
-- [ ] Read-only `gh pr checks` / `gh run view` on each PR
+- Read-only `gh pr checks` / `gh run view` on each throwaway PR → now P3
 - [x] `sh tool/check_pins.sh` passes locally
 
 **Dependencies:** Tasks 4, 5
@@ -202,7 +515,7 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 **Scope:** S
 
 ### Checkpoint 2
-- [ ] Tasks 4–6 verified; the slice PR is green; throwaway PRs closed
+- Throwaway PRs closed → now P3
 - [x] REVIEW → you commit, open the PR, squash-merge once green (PR #4, merged 2026-11-20)
 - [x] You make `flutter` a required check in both rulesets (checked with `gh api`: both require `flutter` from GitHub Actions)
 
@@ -222,223 +535,7 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 **Files:** `.github/workflows/ci.yml`, `.claude/specs/SPEC-devops.md`, `.claude/specs/SPEC.md`, `.claude/tasks/plan.md`, `.claude/tasks/todo.md`
 **Scope:** XS
 
----
-
-## Slice 3: `feat/devops-supabase`
-
-> Before Task 7 (you): install Supabase CLI 3.2.0 (Claude gives the download and checksum commands for `~/.local/bin`).
-
 ### Carried over from Slice 2 (decided 2026-11-24)
 
 - [x] **PR #5 double-check** (done 2026-12-22)**:** read-only `gh run view` on PR #5's `flutter` run. It's green, the web step shows `[ci 1/9]`–`[ci 9/9]` as `CACHED`, and the job time goes in the Follow-up above.
-- [ ] **Throwaway PR (AC-OPS-3, AC-OPS-5):** one PR, four pushes:
-  1. a plain-word canary fails "Secret scan"
-  2. `uses: actions/checkout@v4` fails "Pin check"
-  3. the title `update stuff` fails the title check
-  4. a mis-formatted Dart file fails `dart format` in the gate
-
-  Closed unmerged. Claude confirms each failing step with read-only `gh run view`.
-- [ ] Then tick Checkpoint 2 and Task 6 in plan.md.
-
-### Task 7: `supabase init`, `config.toml`, empty seed, RLS and view guard test
-
-**Description:**
-- **`supabase init`** with the v3 CLI; Claude checks every command and key against `--help` and the generated file first.
-- **`config.toml`:**
-  - `project_id = "wheres-my-money-tracker"`
-  - `[auth] site_url = "http://localhost:3000"`, with that URL in `additional_redirect_urls`
-  - `[local_smtp]` as generated
-  - nothing secret: only `env()` references, and none needed yet
-- **`supabase/seed.sql`:** empty, with a comment: made-up data only.
-- **`supabase/tests/000_rls_guard.test.sql`** (pgTAP):
-  - no table in `public` has RLS disabled
-  - no view in `public` lacks `security_invoker=true`
-  - when either fails, the output names the offender
-- **Advisors:** find out whether `supabase db advisors` can fail on findings. If it can, it joins the `rules` job; if not, Claude reports that and it stays a manual check.
-
-**Acceptance criteria:**
-- [ ] `supabase start`, `supabase db lint` and `supabase test db` are green
-- [ ] A throwaway local migration with a `public` table without RLS makes the guard fail (AC-OPS-6, local half); the same for a plain view; both deleted afterwards
-- [ ] `supabase db advisors` output (or why it's skipped) recorded in REVIEW
-
-**Verification:**
-- [ ] `supabase start`, `supabase db reset`, `supabase db lint`, `supabase test db`, `supabase stop`
-- [ ] Both secret scans print nothing
-
-**Dependencies:** Checkpoint 2
-**Files:** `supabase/config.toml`, `supabase/seed.sql`, `supabase/tests/000_rls_guard.test.sql`, `supabase/.gitignore` (generated)
-**Scope:** S
-
-### Task 8: `ci.yml` job `rules`
-
-**Description:** Job `rules` (`ubuntu-latest`, `timeout-minutes: 20`):
-1. checkout
-2. `supabase/setup-cli` with `version: 3.2.0`
-3. `supabase start`, excluding services the tests don't use (names checked with `--help`)
-4. `supabase db lint`
-5. `supabase db advisors`, if Task 7 kept it
-6. `supabase test db`
-
-There's no integration step yet (plan.md).
-
-**Acceptance criteria:**
-- [ ] The slice PR shows `flutter` and `rules` green (AC-OPS-4 complete; AC-OPS-6, CI half)
-- [ ] `rules` job time recorded
-- [ ] `check_pins.sh` passes with the new `uses:`
-
-**Verification:**
-- [ ] Read-only `gh pr checks` on the slice PR
-
-**Dependencies:** Task 7
-**Files:** `.github/workflows/ci.yml`
-**Scope:** XS
-
-### Checkpoint 3
-- [ ] Tasks 7–8 verified
-- [ ] REVIEW → PR → squash-merge once green
-- [ ] You make `rules` a required check in both rulesets
-
----
-
-## Slice 4: `feat/devops-android`
-
-> Before Task 9 (you): generate the upload keystore with `keytool` outside the repo, back it up in your password manager, and write `android/key.properties` (git-ignored). Claude gives the commands; you choose the passwords.
-
-### Task 9: debug network security config and release signing
-
-**Description:**
-- **Debug only:**
-  - `android/app/src/debug/res/xml/network_security_config.xml` allows cleartext only for `127.0.0.1` and `localhost`
-  - the debug `AndroidManifest.xml` points `<application android:networkSecurityConfig>` at it
-- **`android/app/build.gradle.kts` release signing:**
-  - reads `android/key.properties` if it exists, otherwise the env vars `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`
-  - with neither, release signing stays unset, so a release APK can never be signed with the debug key
-  - debug builds never read either
-- The `TODO` template comments go.
-
-**Acceptance criteria:**
-- [ ] The merged debug manifest references the config; the merged release manifest has no `networkSecurityConfig` and no `usesCleartextTraffic`; nothing under `src/main` or `src/release` allows cleartext (AC-OPS-9)
-- [ ] With `key.properties`, `flutter build apk --release` produces an APK that `apksigner verify --print-certs` shows signed with the upload certificate, not the debug one
-- [ ] Without `key.properties` and the env vars, the release build does not produce a debug-signed APK
-- [ ] `docker build --target ci .` stays green (debug build, no key)
-
-**Verification:**
-- [ ] `flutter build apk --release`, then `~/Android/Sdk/build-tools/36.0.0/apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
-- [ ] `grep -r cleartext android/app/src/main android/app/src/release` prints nothing
-- [ ] The scans print nothing; in particular, scan 2 doesn't list `key.properties`
-
-**Dependencies:** Checkpoint 3
-**Files:** `android/app/build.gradle.kts`, `android/app/src/debug/AndroidManifest.xml`, `android/app/src/debug/res/xml/network_security_config.xml`
-**Scope:** S
-
-### Checkpoint 4
-- [ ] Task 9 verified
-- [ ] REVIEW → PR → squash-merge once green
-
----
-
-## Slice 5: `feat/devops-delivery`
-
-> Before Task 10 (you), with steps from Claude:
-> - create the free Supabase projects (staging, production) in the region closest to you and your family
-> - create a scoped Supabase access token limited to those two projects
-> - create the GitHub environments:
->   - `staging`: deployment branch `dev`; secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`
->   - `production`: required reviewer you; deployment branch `main` and tags `v*`; the same three secrets plus the four `ANDROID_*` secrets
-> - send Claude each project's URL and publishable key (public values)
-
-### Task 10: real `config/staging.json` and `prod.json`, plus `deploy-db.yml`
-
-**Description:**
-- **Config:** fill both files with the real project URL and publishable key.
-- **`.github/workflows/deploy-db.yml`:**
-  - on `push` to `dev` and `main`; `permissions: contents: read`
-  - one job whose `environment` is `staging` on `dev` and `production` on `main`
-  - `concurrency` per environment, never cancelling a running deploy
-  - steps: checkout, `supabase/setup-cli` 3.2.0, then `supabase db push --remote="$SUPABASE_PROJECT_REF" --yes`, with the token and database password as env vars
-  - the exact flags are checked against `supabase db push --help` (v3.2.0) first
-
-**Acceptance criteria:**
-- [ ] The config files hold only public values, and the scans print nothing
-- [ ] After the slice merges, `deploy-db` runs against staging and succeeds (AC-OPS-10, staging half)
-- [ ] `deploy-db.yml` meets AC-OPS-12, and `check_pins.sh` passes
-
-**Verification:**
-- [ ] Read-only `gh run list --workflow deploy-db.yml` / `gh run view` after the merge
-- [ ] The staging dashboard's migration history shows no migrations yet
-
-**Dependencies:** Checkpoint 4, plus your setup above
-**Files:** `config/staging.json`, `config/prod.json`, `.github/workflows/deploy-db.yml`
-**Scope:** XS
-
-### Task 11: `release.yml`
-
-**Description:**
-- **Trigger and job:** on `push` of tags `v*`; job `release` in `environment: production`, with `permissions: contents: write`.
-- **Steps:**
-  1. checkout; setup-buildx
-  2. build the `toolchain` image (the runner's UID/GID for the bind mount, `load: true`; no layer cache)
-  3. decode `ANDROID_KEYSTORE_BASE64` to `$RUNNER_TEMP/upload.jks`
-  4. `docker run` the toolchain with the repo and the keystore mounted read-only and the signing values as env vars:
-     - `flutter build apk --release --build-number=$GITHUB_RUN_NUMBER --dart-define-from-file=config/prod.json` (`staging.json` for `-rc.N` tags)
-     - `apksigner verify` on the result
-  5. build `build-web` with the matching `APP_ENV` and a local output, then zip it to `web.zip`
-  6. `gh release create "$GITHUB_REF_NAME" --draft` with `app-release.apk` and `web.zip`
-  7. an `always()` step deletes the keystore file
-- Secrets are never echoed; no step runs with `set -x`.
-
-**Acceptance criteria:**
-- [ ] A throwaway tag `v0.0.0-rc.1` waits for your approval, then produces a draft release with both files; `apksigner verify --print-certs` on the downloaded APK shows the upload certificate. The draft and the tag are deleted afterwards
-- [ ] `release.yml` meets AC-OPS-12 (`contents: write` only on this job), and `check_pins.sh` passes
-
-**Verification:**
-- [ ] Read-only `gh release view v0.0.0-rc.1` and `gh run view`
-- [ ] `apksigner verify --print-certs app-release.apk` locally on the downloaded file
-
-**Dependencies:** Task 10
-**Files:** `.github/workflows/release.yml`
-**Scope:** S
-
-### Checkpoint 5
-- [ ] Tasks 10–11 verified
-- [ ] REVIEW → PR → squash-merge once green; staging deploy observed
-
----
-
-## Stage close
-
-### Task 12: Stage 0 close
-
-**Description:**
-- **Claude:**
-  - runs `flutter pub outdated` and checks the Flutter, base-image, Action and Supabase CLI pins against the latest releases, recording deferred findings below with a reason and a review date
-  - walks the security review over `git diff main...dev`
-  - re-runs AC-OPS-8 with the keystore setup in place
-  - ticks the AC-OPS boxes with evidence in REVIEW
-  - writes the stage PR (merge commit), the tag commands and the rollback note
-- **You:**
-  - merge `dev` → `main` with a merge commit, and approve the production deploy
-  - push the tag `v0.0.0` and approve the release
-  - publish the draft and install the APK on your phone with `adb install -r`
-  - confirm the keystore backup exists
-- **Claude checks with read-only calls:** rulesets (AC-OPS-14), Dependabot (AC-OPS-13), the production deploy run (AC-OPS-10), the release assets (AC-OPS-11).
-
-**Acceptance criteria:**
-- [ ] AC-OPS-1 to AC-OPS-14 all pass, each with its evidence named in REVIEW
-- [ ] `v0.0.0` is published with a signed APK and `web.zip`, and the APK runs on your phone
-- [ ] Deferred findings recorded
-
-**Dependencies:** Checkpoint 5
-**Files:** `.claude/specs/SPEC.md` and `SPEC-devops.md` (ticks, Known Issues), `.claude/tasks/todo.md`, `.claude/specs/REVIEW.md`
-**Scope:** S
-
-### Checkpoint 6: Stage 0 done
-- [ ] Every AC-OPS ticked with evidence
-- [ ] `main` and `dev` both require `flutter` and `rules`
-- [ ] Next: Stage 1 (`app-foundation`) planning, when you ask for it
-
----
-
-## Deferred findings
-
-None yet.
+- The throwaway PR → now P3

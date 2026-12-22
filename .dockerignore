@@ -6,12 +6,13 @@ coverage/
 .idea/
 .claude/
 
-# Secrets and local config (dev_rules §9), at any depth
+# Secrets and local config (.claude/specs/SECURITY.md), at any depth
 config/local.json
 **/.env
 **/.env.*
 !**/.env.example
 supabase/.temp/
+supabase/.branches/
 **/key.properties
 **/*.jks
 **/*.keystore
