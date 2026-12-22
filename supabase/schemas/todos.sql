@@ -9,6 +9,6 @@ alter table public.todos enable row level security;
 
 -- Each signed-in user sees and writes only their own rows.
 create policy "todos_select_own" on public.todos
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 create policy "todos_insert_own" on public.todos
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = (select auth.uid()));

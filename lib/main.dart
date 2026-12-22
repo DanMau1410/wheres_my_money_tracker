@@ -79,7 +79,10 @@ class _SignInPageState extends State<SignInPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email')),
+            TextField(
+              controller: _email,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
             TextField(
               controller: _password,
               obscureText: true,
@@ -87,7 +90,8 @@ class _SignInPageState extends State<SignInPage> {
             ),
             const SizedBox(height: 16),
             FilledButton(onPressed: _signIn, child: const Text('Sign in')),
-            if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
           ],
         ),
       ),
@@ -114,12 +118,18 @@ class TodosPage extends StatelessWidget {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: todos,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('${snapshot.error}'));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) {
+            return Center(child: Text('${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final rows = snapshot.data!;
           if (rows.isEmpty) return const Center(child: Text('No todos yet.'));
           return ListView(
-            children: [for (final r in rows) ListTile(title: Text('${r['title']}'))],
+            children: [
+              for (final r in rows) ListTile(title: Text('${r['title']}')),
+            ],
           );
         },
       ),

@@ -24,9 +24,9 @@ ALTER TABLE "public"."todos"
 CREATE POLICY "todos_insert_own" ON "public"."todos"
   FOR INSERT
   TO "authenticated"
-  WITH CHECK ((user_id = auth.uid()));
+  WITH CHECK ((user_id = (select auth.uid())));
 
 CREATE POLICY "todos_select_own" ON "public"."todos"
   FOR SELECT
   TO "authenticated"
-  USING ((user_id = auth.uid()));
+  USING ((user_id = (select auth.uid())));
