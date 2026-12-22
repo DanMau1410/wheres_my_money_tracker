@@ -3,6 +3,8 @@
 > Source: [SPEC-devops.md](../specs/SPEC-devops.md), [SPEC.md › Stages](../specs/SPEC.md#stages) · Status: **approved 2026-11-19**
 > Tasks: [todo.md](todo.md)
 
+> **Paused 2026-12-22: don't build from this file yet.** The remaining work (Slices 3–5 and the stage close) still describes the old workflow. The new specs are approved; the next step is a planning session that re-cuts this work into parallel lanes: [WORKFLOW.md](../specs/WORKFLOW.md), [SPEC-devops.md › Delivery lanes](../specs/SPEC-devops.md#delivery-lanes). Ticked boxes stay valid; `dev_rules §9` now means [SECURITY.md](../specs/SECURITY.md).
+
 ## Overview
 
 Stage 0 makes the repo reproducible and gated before any feature code exists. The app stays the `flutter create` template. By the end:
@@ -131,7 +133,7 @@ The details are in [todo.md](todo.md).
 
 **Checkpoint 2:**
 - [x] The slice PR shows `flutter` green (PR #4, merged 2026-11-20)
-- [ ] Throwaway PRs fail as expected (AC-OPS-3, AC-OPS-5) and are closed unmerged
+- [ ] Throwaway PRs fail as expected (AC-OPS-3, AC-OPS-5) and are closed unmerged. Moved into Slice 3 (2026-11-24)
 - [x] You make `flutter` a required check in both rulesets (decided 2026-11-19: each check is required as soon as it's green)
 
 **Security:**

@@ -1,7 +1,7 @@
 # Module Spec: `app-foundation`
 
 > Depends on: `devops` · Used by: every feature module · Delivery: Stage 1 (`v0.1.0`)
-> Status: draft, awaiting review
+> Status: approved 2026-12-22
 
 ## Objective
 
@@ -125,9 +125,22 @@ Each module adds its routes to `lib/routing/router.dart` and its providers to `l
 - `test/domain/models/account_section_test.dart`: AC-FND-8.
 - `test/utils/dates_test.dart`: AC-FND-9.
 - `test/utils/command_test.dart`, `result_test.dart`: AC-FND-10.
-- Manual: AC-FND-1 (devices), AC-FND-4 (browser back), AC-FND-11.
+- Agents in Chromium, recorded in the PR: AC-FND-1 (web), AC-FND-4 (browser back).
+- Developer's phone, at stage close: AC-FND-1 (phone), AC-FND-11.
 - CI: AC-FND-12.
+
+## Delivery lanes
+
+| Lane | Work | Owns | ACs |
+|---|---|---|---|
+| Contract | packages, l10n setup, `Result`, `Command`, `AccountSection`, `testing/app.dart` | `pubspec.*`, `l10n.yaml`, `lib/l10n/`, `lib/utils/result.dart`, `lib/utils/command.dart`, `lib/domain/`, `testing/` | AC-FND-8, AC-FND-10 |
+| A: Values | money and date helpers, `MoneyText` | `lib/utils/money.dart`, `lib/utils/dates.dart`, `lib/ui/core/money_text.dart` | AC-FND-6, AC-FND-7, AC-FND-9 |
+| B: Startup | `AppConfig`, the missing-configuration screen, `dependencies.dart`, `main.dart` | `lib/config/`, `lib/main.dart` | AC-FND-2 |
+| C: Shell | shell, theme, router, `LoadingView`, `ErrorView` | `lib/routing/`, the rest of `lib/ui/core/` | AC-FND-3, AC-FND-4, AC-FND-5 |
+| Integration | `main.dart` with the real router, checks in Chromium | — | AC-FND-1 (web), AC-FND-12 |
+
+Each lane owns the matching files under `test/`. No setup from the developer is needed.
 
 ## Open questions
 
-1. The app's display name ("Where's My Money" / "¿Dónde está mi dinero?") and the seed color (template purple) are placeholders until you pick a design.
+1. The app's display name ("Where's My Money" / "¿Dónde está mi dinero?") and the seed color (template purple) are placeholders until the developer picks a design. **Default:** keep both.

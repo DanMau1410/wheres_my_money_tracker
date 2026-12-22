@@ -2,6 +2,8 @@
 
 > Plan: [plan.md](plan.md) · Spec: [SPEC-devops.md](../specs/SPEC-devops.md) · Gate = `docker build --target ci .` + both secret scans (dev_rules §9); from Slice 3 also `supabase test db`
 
+> **Paused 2026-12-22: don't build from this file yet.** The remaining work (Slices 3–5 and the stage close) still describes the old workflow. The new specs are approved; the next step is a planning session that re-cuts this work into parallel lanes: [WORKFLOW.md](../specs/WORKFLOW.md), [SPEC-devops.md › Delivery lanes](../specs/SPEC-devops.md#delivery-lanes). Ticked boxes stay valid; `dev_rules §9` now means [SECURITY.md](../specs/SECURITY.md).
+
 ---
 
 ## Before Slice 1 (you)
@@ -186,7 +188,7 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 **Acceptance criteria:**
 - [x] The slice PR into `dev` shows `flutter` green; job time and cache hits recorded in REVIEW (AC-OPS-4, `flutter` half). PR #4: 17 min 11 s, all cold (first run). Push to `dev` after the merge: 15 min 16 s, also cold, since a push can't read a PR's cache. Of that, 8–13 min is uploading the layer cache (3.8 GB in use), and the web step re-runs the gate because `out/` lands in the build context. Fix proposed for the next PR
 - [x] `ci.yml` meets AC-OPS-12: `contents: read`, and no `secrets.` anywhere
-- [ ] Throwaway PRs, closed unmerged, fail at the right step:
+- [ ] Throwaway PRs, closed unmerged, fail at the right step (moved into Slice 3, 2026-11-24):
   - a mis-formatted file (AC-OPS-3)
   - the canary file, the title `update stuff`, and `uses: actions/checkout@v4` (AC-OPS-5)
 - [ ] GitHub lists the three Dependabot ecosystems (AC-OPS-13). Moved to Task 12: Dependabot reads `dependabot.yml` only from the default branch (`main`), so it starts when `dev` merges into `main` at the stage close, not after this slice's merge
@@ -204,7 +206,7 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 - [x] REVIEW → you commit, open the PR, squash-merge once green (PR #4, merged 2026-11-20)
 - [x] You make `flutter` a required check in both rulesets (checked with `gh api`: both require `flutter` from GitHub Actions)
 
-### Follow-up: `fix/devops-ci-speed`, drop the CI layer cache (approved 2026-11-20)
+### Follow-up: `fix/devops-ci-speed`, drop the CI layer cache (approved 2026-11-20; merged as PR #5)
 
 **Description:** PR #4's runs took 15–17 min. Most of that was uploading the GitHub Actions layer cache (5–11 min per run), while a runner builds the toolchain in about 1.5 min. Also, the gate wrote `out/lcov.info` into the checkout, so the web-image step's `COPY . .` missed the cache and the whole gate ran a second time.
 - `ci.yml`:
@@ -213,8 +215,8 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 - spec, decisions log and plan updated first
 
 **Acceptance criteria:**
-- [ ] The fix PR's `flutter` run is green, and the web step shows the `ci` stage `CACHED` (no second gate run)
-- [ ] The job takes well under the old 15–17 min, with the time recorded here
+- [x] The fix PR's `flutter` run is green, and the web step shows the `ci` stage `CACHED` (no second gate run). Checked in the log of PR #5's run on 2026-12-22: `[ci 1/9]` to `[ci 9/9]` all `CACHED`
+- [x] The job takes well under the old 15–17 min: 6 min 11 s on PR #5, 5 min 11 s on the push to `dev`
 - [x] `check_pins.sh` and both secret scans pass; `ci.yml` still meets AC-OPS-12
 
 **Files:** `.github/workflows/ci.yml`, `.claude/specs/SPEC-devops.md`, `.claude/specs/SPEC.md`, `.claude/tasks/plan.md`, `.claude/tasks/todo.md`
@@ -225,6 +227,18 @@ Claude gives the exact commands, then checks both rulesets with a read-only `gh 
 ## Slice 3: `feat/devops-supabase`
 
 > Before Task 7 (you): install Supabase CLI 3.2.0 (Claude gives the download and checksum commands for `~/.local/bin`).
+
+### Carried over from Slice 2 (decided 2026-11-24)
+
+- [x] **PR #5 double-check** (done 2026-12-22)**:** read-only `gh run view` on PR #5's `flutter` run. It's green, the web step shows `[ci 1/9]`–`[ci 9/9]` as `CACHED`, and the job time goes in the Follow-up above.
+- [ ] **Throwaway PR (AC-OPS-3, AC-OPS-5):** one PR, four pushes:
+  1. a plain-word canary fails "Secret scan"
+  2. `uses: actions/checkout@v4` fails "Pin check"
+  3. the title `update stuff` fails the title check
+  4. a mis-formatted Dart file fails `dart format` in the gate
+
+  Closed unmerged. Claude confirms each failing step with read-only `gh run view`.
+- [ ] Then tick Checkpoint 2 and Task 6 in plan.md.
 
 ### Task 7: `supabase init`, `config.toml`, empty seed, RLS and view guard test
 

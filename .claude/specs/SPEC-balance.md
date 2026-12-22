@@ -1,7 +1,7 @@
 # Module Spec: `balance`
 
 > Depends on: `journal` (and `accounts`, `auth`) · Used by: — · Delivery: Stage 5 (`v0.5.0`)
-> Status: draft, awaiting review
+> Status: approved 2026-12-22
 
 ## Objective
 
@@ -124,9 +124,22 @@ Worked example (made-up amounts), used by pgTAP, the integration test and the ma
 - `test/ui/balance/view_models/ledger_view_model_test.dart`: AC-BAL-9 (pagination, not found).
 - `test/ui/balance/widgets/*_test.dart`: AC-BAL-10 (display), AC-BAL-12.
 - `test/integration/balance_repository_test.dart`: AC-BAL-1 to AC-BAL-3 through the repositories; preference round trip.
-- Manual, recorded in `REVIEW.md`: AC-BAL-7, AC-BAL-11 (local-only script generating made-up lines, never committed data), plus the worked example on the phone.
+- Agents, recorded in the PR: AC-BAL-11 (local-only script generating made-up lines, never committed data), the worked example in Chromium.
+- Developer's phone, at stage close: AC-BAL-7, plus the worked example.
+
+## Delivery lanes
+
+| Lane | Work | Owns | ACs |
+|---|---|---|---|
+| Contract | models, `BalanceRepository`, `PreferencesRepository`, failure enum, fakes | `lib/domain/models/`, the abstract repositories in `lib/data/repositories/`, `testing/fakes/` | — |
+| A: Database (migration lane) | `account_totals`, `monthly_balance`, pgTAP, the timing check | `supabase/` | AC-BAL-1 to AC-BAL-5, AC-BAL-10 (data), AC-BAL-11 |
+| B: Data and ledger | both Supabase repositories, the ledger, the settings section | `lib/data/repositories/*_supabase.dart`, the ledger files in `lib/ui/balance/`, the settings screen | AC-BAL-9 |
+| C: Balance screen | the all-time and monthly views | the balance files in `lib/ui/balance/` | AC-BAL-6, AC-BAL-8, AC-BAL-10 (display), AC-BAL-12 |
+| Integration | providers and routes, the link from Accounts rows, integration tests, checks in Chromium | `test/integration/`, `lib/ui/accounts/` | AC-BAL-1 to AC-BAL-3 through the app |
+
+No setup from the developer is needed.
 
 ## Open questions
 
-1. **All-time layout:** gross Debit, Credit and Balance (as `Accounting.xlsx`), as proposed, or only the net balance per account?
-2. **Monthly rows:** list every account with "—" for zero, as proposed, or hide zero rows?
+1. **All-time layout:** gross Debit, Credit and Balance (as `Accounting.xlsx`), or only the net balance per account? **Default:** all three columns.
+2. **Monthly rows:** list every account with "—" for zero, or hide zero rows? **Default:** list every account.

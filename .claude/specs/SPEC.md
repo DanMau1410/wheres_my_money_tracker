@@ -1,8 +1,9 @@
 # Spec: Where's My Money Tracker
 
-> Status: **draft 4, awaiting approval** · Last updated: 2026-11-19
+> Status: **approved 2026-12-22** · Last updated: 2026-12-22
 > This is the project-wide spec and the index of the module specs (see [Capability Map](#capability-map)).
 > It's a living document: update it before changing any decision it records. Module details live in each `SPEC-MODULE.md`.
+> How the work gets done (agents, parallel lanes, when the developer steps in) is in [WORKFLOW.md](WORKFLOW.md). Security rules are in [SECURITY.md](SECURITY.md).
 
 ## Objective
 
@@ -14,10 +15,12 @@ In the spreadsheets, every transaction is copied by hand into two or more accoun
 
 **Platforms in v1:**
 - **Web:** runs locally, opened in Chromium. Hosting is not decided yet.
-- **Android:** debug builds go to the developer's own phone. Family members get release builds installed from the developer's laptop over USB debugging.
+- **Android:** debug builds go to the developer's own phone. From `v1.0.0`, family members get release builds installed from the developer's laptop over USB debugging.
 - iOS, macOS, Linux and Windows aren't built, tested or supported in v1.
 
 **Engineering principle:** DevOps comes first. CI/CD, environments, checks and the Docker toolchain are Stage 0, built before any feature, and every later change goes through them. The same Docker image runs the quality gate on the laptop and in CI.
+
+**Working principle:** agents build, test, review and merge into `dev` on their own, in parallel where the work allows. The developer approves plans, releases, and whatever only a human can do ([WORKFLOW.md](WORKFLOW.md)).
 
 **User stories (v1)**
 
@@ -37,7 +40,7 @@ In the spreadsheets, every transaction is copied by hand into two or more accoun
 | Piece | Choice | Notes |
 |---|---|---|
 | Flutter / Dart | Flutter 3.47.6 stable, Dart `^3.13.5` | pinned in `pubspec.yaml` (`environment: flutter`), the Dockerfile and CI |
-| Backend | Supabase (Postgres, Auth, Data API) | local stack + two hosted free-plan projects (staging, production) |
+| Backend | Supabase (Postgres, Auth, Data API) | local stack + a hosted free-plan staging project; production is created for `v1.0.0` (KI-4) |
 | `supabase_flutter` | `^2.18.3` | publisher `supabase.io` (verified), MIT. The changelog announced v3 on 2026-11-06 but pub.dev still lists 2.18.3 as latest, so re-check in Stage 1 |
 | `provider` | `^6.1.5+1` | publisher `dash-overflow.net` (verified), Flutter Favorite, MIT; dependency injection, as the Flutter guide recommends |
 | `go_router` | `^18.1.4` | publisher `flutter.dev` (verified), BSD; routes, auth redirect, web URLs |
@@ -46,79 +49,82 @@ In the spreadsheets, every transaction is copied by hand into two or more accoun
 | API key | publishable key (`sb_publishable_…`) | legacy `anon`/`service_role` keys are being retired by the end of 2026 |
 | Lints | `flutter_lints` | analyzed with `--fatal-infos` |
 | DB tests | pgTAP via `supabase test db` | `supabase/tests/` |
-| Supabase CLI | 3.2.0 + Docker | pinned in CI through `supabase/setup-cli`; v3 targets the local stack by default (`--remote=REF` for hosted projects); check commands with `--help` |
+| Supabase CLI | 3.7.0 + Docker | the version on the developer's laptop, pinned in CI through `supabase/setup-cli`; v3 targets the local stack by default (`--remote=REF` for hosted projects); check commands with `--help` |
 | Email | Gmail SMTP with an app password | v1; Resend or Brevo later |
 | Docker toolchain | `ubuntu:24.04` + OpenJDK 21 + Flutter 3.47.6 + Android command-line tools | official sources, pinned; JDK 21 suits the project's AGP 9.1 / Gradle 9.3.1 |
 | Docker web server | `nginxinc/nginx-unprivileged:stable-alpine` | non-root, pinned by digest |
 | CI/CD | GitHub Actions + Dependabot | see [SPEC-devops.md](SPEC-devops.md) |
 | Actions | `actions/checkout` v7.0.1, `docker/setup-buildx-action` v4.4.1, `docker/build-push-action` v7.4.0, `actions/upload-artifact` v7.0.2, `supabase/setup-cli` v3.2.0 | official publishers, pinned by commit SHA (approved 2026-11-19) |
 
-No `freezed`, `shared_preferences` or mocking packages in v1. Anything else needs asking first (dev_rules §7).
+No `freezed`, `shared_preferences` or mocking packages in v1. Anything else needs asking first (see [Boundaries](#boundaries)).
 
 ## Commands
 
-The developer runs these in fish. Prerequisites: Docker (installed), the Supabase CLI and Android platform-tools (`adb`). Stage 0 gives the install commands.
+Written in bash syntax that also works in the developer's fish shell. Prerequisites, all installed: Docker Desktop, the Supabase CLI, Flutter 3.47.6 and `adb`.
 
 Setup:
-```fish
+```bash
+systemctl --user start docker-desktop
+```
+```bash
 flutter pub get
 ```
-```fish
+```bash
 supabase start
 ```
-```fish
+```bash
 supabase db reset
 ```
-```fish
+```bash
 supabase status
 ```
 
-Quality gate (same checks as CI):
-```fish
+Quality gate (same checks as CI; [when to run it locally](WORKFLOW.md#4-checks)):
+```bash
 docker build --target ci .
 ```
-```fish
+```bash
 supabase test db
 ```
-```fish
+```bash
 flutter test --tags integration
 ```
 
 Run (dev). Web (then open `http://localhost:3000` in Chromium), on the host or in the toolchain container:
-```fish
+```bash
 flutter run -d web-server --web-port=3000 --dart-define-from-file=config/local.json
 ```
-```fish
-docker build --target toolchain --build-arg UID=(id -u) --build-arg GID=(id -g) -t wmmt-toolchain .
+```bash
+docker build --target toolchain --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" -t wmmt-toolchain .
 ```
-```fish
-docker run --rm -it --network host -v (pwd):/app -w /app wmmt-toolchain flutter run -d web-server --web-port=3000 --dart-define-from-file=config/local.json
+```bash
+docker run --rm -it --network host -v "$(pwd)":/app -w /app wmmt-toolchain flutter run -d web-server --web-port=3000 --dart-define-from-file=config/local.json
 ```
 
 Phone (debug, against the local stack):
-```fish
+```bash
 adb reverse tcp:54321 tcp:54321
 ```
-```fish
+```bash
 flutter devices
 ```
-```fish
+```bash
 flutter run -d DEVICE_ID --dart-define-from-file=config/local.json
 ```
 
 Build:
-```fish
+```bash
 docker build --target web --build-arg APP_ENV=staging -t wmmt-web .
 ```
-```fish
+```bash
 docker run --rm -p 8080:8080 wmmt-web
 ```
-```fish
+```bash
 adb install -r app-release.apk
 ```
 
 Stop:
-```fish
+```bash
 supabase stop
 ```
 
@@ -152,8 +158,8 @@ android/app/src/debug/        → debug-only network security config (cleartext 
 Dockerfile, .dockerignore     → stages: toolchain, ci, build-web, web
 docker/nginx.conf             → web server: SPA fallback + security headers
 .github/                      → workflows/ (ci, deploy-db, release), dependabot.yml
-.claude/specs/                → SPEC.md (this file), SPEC-MODULE.md, REVIEW.md (git-ignored per-slice handoff)
-.claude/tasks/                → plan.md, todo.md
+.claude/specs/                → SPEC.md (this file), WORKFLOW.md, SECURITY.md, SPEC-MODULE.md
+.claude/tasks/                → plan.md, todo.md, interventions.md (what the developer needs to do)
 ```
 
 ## Architecture
@@ -224,8 +230,9 @@ UI strings come only from `AppLocalizations`. Users see generic error messages f
 | ViewModel unit | `flutter test`, `test/ui/`, with fakes from `testing/fakes/` | state changes, commands, error mapping |
 | Widget | `flutter test`, `test/ui/`, with the same fakes and `testApp` | screens render ViewModel state; EN/ES strings |
 | Repository integration | `flutter test --tags integration`, `test/integration/` | each repository against the local stack, with seeded made-up users |
-| Database | pgTAP, `supabase test db`, `supabase/tests/` | constraints, invariants, RLS deny-tests (dev_rules §9 list), functions, triggers, hooks |
-| Manual | Chromium + the developer's phone | each module's manual ACs |
+| Database | pgTAP, `supabase test db`, `supabase/tests/` | constraints, invariants, RLS deny-tests ([SECURITY.md](SECURITY.md) list), functions, triggers, hooks |
+| Manual, web | Chromium, by an agent | each module's manual web ACs |
+| Manual, phone | the developer's phone, once per stage | each module's phone ACs, batched in the stage-close brief |
 
 - **Coverage:** CI fails below 80% of lines in `lib/` (generated l10n excluded).
 - **Traceability:** every acceptance criterion names its test, or is marked as manual.
@@ -233,34 +240,35 @@ UI strings come only from `AppLocalizations`. Users see generic error messages f
 
 ## Boundaries
 
-Mirrors dev_rules §7 and §8; change both together. Security details are in dev_rules §9.
+The only home of these lists. Who may do what in git, GitHub and Supabase is in [WORKFLOW.md](WORKFLOW.md#1-who-does-what); [SECURITY.md](SECURITY.md) adds the security-specific ask-first and never items.
 
 - **Always:**
-  - run the quality gate before a handoff (the same steps as CI), plus both secret scans
+  - meet every [merge condition](WORKFLOW.md#5-merging-into-dev) before merging into `dev`
   - put every UI string in `app_en.arb` and `app_es.arb`
   - keep schema changes additive
   - use integer cents for money
   - add RLS, grants and pgTAP tests in the same migration slice as each new table
   - follow MVVM layering (no Supabase calls outside `data/`)
   - keep the Flutter version the same in the Dockerfile, CI and the developer's machine
-- **Ask first:**
+- **Ask first** (through an [intervention](WORKFLOW.md#6-interventions)):
   - adding a dependency (package, Docker image or GitHub Action) not in Tech Stack
   - data-model or RLS changes beyond this spec
-  - any manual deploy to the staging or production Supabase projects (`supabase db push`, dashboard schema changes); the CD pipeline is the normal path
+  - any manual deploy to a hosted Supabase project (`supabase db push`, dashboard schema changes); the CD pipeline is the normal path
   - a paid Supabase plan or Edge Functions
   - new target platforms (anything beyond Web and Android)
-  - weakening or removing a CI check, or changing workflow triggers or permissions
+  - weakening or removing a CI check, or changing workflow triggers or permissions beyond [SPEC-devops.md](SPEC-devops.md)
   - destructive data migrations (backup first)
 - **Never:**
   - commit or bake into a Docker image the Supabase secret (`sb_secret_…`) or `service_role` key, the database password, the Gmail app password, the Google client secret, or tokens (the project URL and publishable key are fine to commit)
   - disable RLS or loosen a policy to `using (true)` / `with check (true)`
   - delete or skip failing tests
-  - force-push `main`
-  - point tests at the staging or production Supabase projects; test accounts exist only in the local Supabase stack
+  - force-push `main` or `dev`
+  - as an agent: merge into `main`, push a tag, or approve a `production` run
+  - point tests at a hosted Supabase project; test accounts exist only in the local Supabase stack
 
 ## Capability Map
 
-Draft 2026-11-19, part of this spec's approval. Module ids are stable kebab-case: specs, plans, branches (`feat/MODULE-SLICE`) and commit scopes refer to them.
+Module ids are stable kebab-case: specs, plans, branches (`feat/MODULE-SLICE`) and commit scopes refer to them.
 
 | Module id | Responsibility | Depends on | Spec |
 |---|---|---|---|
@@ -271,7 +279,7 @@ Draft 2026-11-19, part of this spec's approval. Module ids are stable kebab-case
 | `journal` | entries and lines, the balance invariant, save function, Journal list, entry editor, per-account line queries | accounts | [SPEC-journal.md](SPEC-journal.md) |
 | `balance` | all-time view, monthly function, Balance screen, Account ledger, default-view preference | journal | [SPEC-balance.md](SPEC-balance.md) |
 
-**Build order:** `devops` → `app-foundation` → `auth` → `accounts` → `journal` → `balance`. Each module is one stage (see [Stages](#stages)).
+**Build order:** `devops` → `app-foundation` → `auth` → `accounts` → `journal` → `balance`. Each module is one stage (see [Stages](#stages)). Inside a stage, each module spec's **Delivery lanes** table shows what runs in parallel.
 
 **Out of scope for v1 (roadmap):**
 - **v2:** convert the display to another currency.
@@ -311,7 +319,7 @@ Each object is owned by exactly one module, and that module's spec defines its c
 **Cross-module rules**
 - **Ownership:**
   - every user-owned row has `user_id uuid not null default auth.uid() references auth.users on delete cascade`, and that column can't be changed
-  - deleting the Auth user deletes everything (dev_rules §9)
+  - deleting the Auth user deletes everything ([SECURITY.md](SECURITY.md#personal-data))
 - **Keys:** `bigint generated always as identity` primary keys. A child points to its parent with a composite foreign key that includes `user_id`, so a row can't reference another user's row.
 - **Exposure:**
   - RLS on every `public` table, with policies `to authenticated` comparing `(select auth.uid())` with `user_id`
@@ -330,7 +338,7 @@ Each object is owned by exactly one module, and that module's spec defines its c
 - **User switch:** any repository that caches rows clears them when the Supabase client's auth state reports a sign-out or a different user (repositories don't depend on each other).
 - **Future versions** add columns, never rewrite them. v3 multi-currency adds currency and exchange-rate columns to `journal_lines`, defaulting to USD and 1.
 
-**Data classification** (dev_rules §9; the details are in each module spec):
+**Data classification** ([SECURITY.md](SECURITY.md); the details are in each module spec):
 - **personal:** the auth email, the Google identity, allowlist emails
 - **sensitive (financial):** account names, entry dates, descriptions and amounts; descriptions may name third parties
 - **non-personal:** the `balance_period` display preference
@@ -344,42 +352,40 @@ No analytics, no crash reporting, and no financial data or emails in logs.
 - **backtrackable:** every merge and release can be reverted or rebuilt
 - **reproducible:** the same toolchain and locked dependencies locally, in Docker and in CI
 
-**Starting point (2026-11-19):**
-- GitHub remote `origin` (public repo), branches `main` and `dev`
-- rulesets `Dev PR` (squash only) and `Main PR` (merge commits only) require a PR, with no checks yet; no tags, no CI
-- Flutter 3.47.6 locally; `pubspec.lock` was ignored by the repo's original `.gitignore` (`*.lock`), and Stage 0 commits it
+**Current state (checked 2026-12-22, read-only):**
+- **Git:** `dev` is at `784dac9` (PR #5). `main` has only the `flutter create` template (PR #1). No tags, releases or open PRs.
+- **App:** still the template; no feature code and no `supabase/` folder yet.
+- **Stage 0:** Slices 1 and 2 are merged (Docker gate, CI job `flutter`, about 6 minutes per run). Left: the failing-PR proofs, local Supabase with the `rules` check, Android signing, CD and releases.
+- **GitHub:** public repo; rulesets `Dev PR` (squash only) and `Main PR` (merge commits only) require a PR and `flutter`, with no approvals and no bypass. No environments or secrets. Secret scanning and push protection are on.
+- **Supabase:** no project exists for this app.
+- **Laptop:** Flutter 3.47.6, Supabase CLI 3.7.0, Docker Desktop (installed, not running), `adb`.
 
 The details (environments, Docker, CI, CD, release, supply chain) are in [SPEC-devops.md](SPEC-devops.md).
 
 ### Collaboration protocol
 
-The working rules are in [`.claude/dev_rules.md`](../dev_rules.md):
-- the developer owns every git and GitHub write
-- one slice at a time, each ending in the `REVIEW.md` handoff
-- squash into `dev` per slice, and a merge commit `dev` → `main` per stage
+[WORKFLOW.md](WORKFLOW.md) is the source for roles, the stage loop, parallel lanes, merge conditions and intervention briefs. In short:
+- the developer approves each stage's plan, then agents build it in parallel lanes and squash-merge into `dev`
+- the developer closes each stage: merge commit `dev` → `main`, tag, release approval, phone checks
+- anything else that needs a human arrives as a short brief with the exact steps, while the rest of the work continues
 
 ### Stages
 
 | Stage | Tag | Module | Done when |
 |---|---|---|---|
-| 0 | `v0.0.0` | `devops` | every AC in SPEC-devops.md passes; rulesets require `flutter` and `rules` |
+| 0 | `v0.0.0` | `devops` | every AC in SPEC-devops.md passes, except those marked for launch; rulesets require `flutter` and `rules` |
 | 1 | `v0.1.0` | `app-foundation` | its ACs pass |
-| 2 | `v0.2.0` | `auth` | its ACs pass; the first family member can sign up on staging |
+| 2 | `v0.2.0` | `auth` | its ACs pass; an allowlisted address signs up on staging |
 | 3 | `v0.3.0` | `accounts` | its ACs pass |
 | 4 | `v0.4.0` | `journal` | its ACs pass |
 | 5 | `v0.5.0` | `balance` | its ACs pass |
-| — | `v1.0.0` | — | every [Success Criterion](#success-criteria) passes on production |
+| Launch | `v1.0.0` | `devops` (production) | the production project is live ([SPEC-devops.md](SPEC-devops.md#launch-production)); every [Success Criterion](#success-criteria) passes on it |
 
-**Module loop (each stage):**
-1. Re-read the module spec. Open questions are answered before planning.
-2. Claude writes `.claude/tasks/plan.md` and `todo.md` for that module, with a Security line per slice. The developer approves.
-3. The developer creates `feat/MODULE-SLICE` off `dev`. Claude implements one slice that passes the gate and writes the `REVIEW.md` handoff. The developer reviews, commits, opens the PR, and squash-merges once CI is green. Merging to `dev` deploys migrations to staging.
-4. At module end, Claude bumps `version: 0.STAGE.0+BUILD` and drafts the stage PR and tag commands. The developer merges `dev` → `main` (approving the production deploy) and tags `v0.STAGE.0`.
-5. The tag builds the draft release (signed APK + web bundle). The developer publishes it and installs the APK where needed.
+Each `v0.*` build talks to staging and is for the developer's own phone. Family members get `v1.0.0`.
 
 ### Release & rollback
 
-- **Code:** `git revert` the squash commit on `dev`. Any stage can be rebuilt exactly with `git checkout v0.N.0` then `docker build --target ci .`.
+- **Code:** revert the squash commit through a PR into `dev`; agents may do this on their own when `dev` breaks. Any stage can be rebuilt exactly with `git checkout v0.N.0` then `docker build --target ci .`.
 - **Database:**
   - migrations are additive, so older app versions keep working
   - a bad migration is fixed with a new forward migration, never by editing an applied one
@@ -401,9 +407,10 @@ v1 is done (tag `v1.0.0`) when:
 
 Deferred problems, each with what triggers its fix. Delete an entry when its fix merges.
 
-- **KI-1: free-plan pausing.** Supabase pauses a free project after 7 days without activity, and restoring is manual in the dashboard. *Fix trigger:* family use is irregular enough to hit it. Options: a paid plan, or a scheduled keep-alive (ask first either way).
+- **KI-1: free-plan pausing.** Supabase pauses a free project after 7 days without activity, and restoring is manual in the dashboard. A paused staging project makes `deploy-db` fail, and the fix is an intervention. *Fix trigger:* family use is irregular enough to hit it. Options: a paid plan, or a scheduled keep-alive (ask first either way).
 - **KI-2: Gmail as mail server.** Gmail allows about 500 emails a day and may land in spam. *Fix trigger:* any delivery problem, or the app gets its own domain. Then move to Resend or Brevo (ask first).
 - **KI-3: tokens outlive deletion.** A deleted user's access token stays valid until it expires (about 1 hour). *Fix trigger:* self-service deletion (Edge Function) is added.
+- **KI-4: room for production.** A free account gets two active projects across all its organizations. An unrelated project uses one and staging takes the other. *Fix trigger:* the launch stage, or the first install on a family phone if that comes sooner. Options then: pause or upgrade the unrelated project, or a paid plan for this app (the developer decides).
 
 ## Decisions log
 
@@ -419,7 +426,13 @@ Deferred problems, each with what triggers its fix. Delete an entry when its fix
 | 2026-11-19 | Specs split into this project spec plus one spec per module; one module per stage |
 | 2026-11-19 | Stage 0 plan: five pinned Actions and Supabase CLI 3.2.0; Android signing secrets in `production`, behind a required reviewer; each CI check is required as soon as it's green; `GOOGLE_WEB_CLIENT_ID` arrives with `auth` |
 | 2026-11-20 | CI builds without the GitHub Actions layer cache: uploading it cost 5–11 min per run, while a runner rebuilds the toolchain in about 1.5 min |
+| 2026-12-22 | New workflow: agents own branches, commits, PRs and squash merges into `dev`; the developer keeps plan approval, `main`, tags, releases, settings, secrets and accounts. Replaces `dev_rules.md` with WORKFLOW.md and SECURITY.md |
+| 2026-12-22 | Up to three parallel lanes per stage, each a subagent in its own worktree, after a shared contract slice |
+| 2026-12-22 | CI is the full gate for every PR; the local Docker gate runs only when the toolchain, Android or dependencies change |
+| 2026-12-22 | PR descriptions replace the `REVIEW.md` handoff, so evidence stays with the change |
+| 2026-12-22 | Only staging is hosted until launch; production comes with `v1.0.0`, since the free plan has room for one more project |
+| 2026-12-22 | Supabase CLI pin moves from 3.2.0 to 3.7.0, the installed version; no workflow used 3.2.0 yet |
 
 ## Open Questions
 
-None at the project level. Each module spec lists its own, answered before that module is planned.
+None at the project level. Each module spec lists its own with a default. Agents use the default unless the developer answers otherwise by the time that stage's plan is approved.
