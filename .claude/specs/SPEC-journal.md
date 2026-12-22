@@ -1,7 +1,7 @@
 # Module Spec: `journal`
 
 > Depends on: `accounts` · Used by: `balance` · Delivery: Stage 4 (`v0.4.0`)
-> Status: draft, awaiting review
+> Status: approved 2026-12-22
 
 ## Objective
 
@@ -169,9 +169,22 @@ enum JournalFailure { unbalanced, lineCount, invalidAccount, invalidInput, notFo
 - `test/ui/journal/widgets/*_test.dart`: AC-JRN-1, AC-JRN-11, AC-JRN-16.
 - `test/data/repositories/journal_repository_supabase_test.dart` (fake client): error mapping, `p_lines` encoding.
 - `test/integration/journal_repository_test.dart`: AC-JRN-5, AC-JRN-6, AC-JRN-10, AC-JRN-12 (keyset against the real database).
-- Manual, recorded in `REVIEW.md`: AC-JRN-1 and AC-JRN-5 on the phone and in Chromium; the curl half of AC-JRN-10.
+- Agents, recorded in the PR: AC-JRN-1 and AC-JRN-5 in Chromium; the curl half of AC-JRN-10, on the local stack.
+- Developer's phone, at stage close: AC-JRN-1 and AC-JRN-5.
+
+## Delivery lanes
+
+| Lane | Work | Owns | ACs |
+|---|---|---|---|
+| Contract | models, `EntryDraft.validate()`, `JournalRepository`, `JournalFailure`, `FakeJournalRepository` | `lib/domain/models/`, `lib/data/repositories/journal_repository.dart`, `testing/fakes/` | AC-JRN-2 (validation), AC-JRN-4 (limits) |
+| A: Database (migration lane) | tables, balance triggers, `save_entry`, RLS, pgTAP | `supabase/` | AC-JRN-8, AC-JRN-9 |
+| B: Data and list | Supabase repository, error mapping, Journal list | `lib/data/repositories/journal_repository_supabase.dart`, the list files in `lib/ui/journal/` | AC-JRN-7, AC-JRN-12 (fake), AC-JRN-16 (mapping) |
+| C: Editor | entry editor screen and ViewModel | the editor files in `lib/ui/journal/` | AC-JRN-2, AC-JRN-3, AC-JRN-4, AC-JRN-11, AC-JRN-13, AC-JRN-14, AC-JRN-15, AC-JRN-16 (EN/ES) |
+| Integration | provider and routes, integration tests, checks in Chromium | `test/integration/` | AC-JRN-1, AC-JRN-5, AC-JRN-6, AC-JRN-10, AC-JRN-12 (database) |
+
+Lane A holds the rule the whole app rests on, so it gets the security review even if its diff is small. No setup from the developer is needed.
 
 ## Open questions
 
-1. **Description required?** Proposed: yes, 1–200 characters, since every `Gastos.xlsx` row has one.
-2. **Line memos:** `Gastos.xlsx` tracks A/R per person on the side. An optional memo per line (for example "A/R: who owes it") would cover that without per-person accounts. Add it in v1, or leave it for the per-person debts version?
+1. **Description required?** **Default:** yes, 1–200 characters, since every `Gastos.xlsx` row has one.
+2. **Line memos:** `Gastos.xlsx` tracks A/R per person on the side. An optional memo per line (for example "A/R: who owes it") would cover that without per-person accounts. Add it in v1, or leave it for the per-person debts version? **Default:** leave it out; adding a column later is additive.

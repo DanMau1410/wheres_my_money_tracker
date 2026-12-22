@@ -1,7 +1,7 @@
 # Module Spec: `accounts`
 
 > Depends on: `auth` · Used by: `journal`, `balance` · Delivery: Stage 3 (`v0.3.0`)
-> Status: draft, awaiting review
+> Status: approved 2026-12-22
 
 ## Objective
 
@@ -32,7 +32,7 @@ Give each user their own chart of accounts, laid out like `Accounting.xlsx`. Eve
 - **Default chart:**
   - `private.seed_default_accounts(p_user_id uuid)` (`security definer`, `set search_path = ''`) inserts the chart below, only if the user has no accounts yet
   - `private.create_default_accounts()` is an `after insert` trigger on `auth.users` that calls it
-  - the migration also calls it for every existing user, since Stage 2 users already exist on staging and production
+  - the migration also calls it for every existing user, since Stage 2 users already exist on staging
   - `execute` on both is revoked from `public`, `anon` and `authenticated`
 
   | Order | Name | Section |
@@ -141,9 +141,22 @@ enum AccountsFailure { duplicateName, invalidName, notAllowed, notFound, network
 - `test/ui/accounts/view_models/accounts_view_model_test.dart` (with `FakeAccountsRepository`): AC-ACC-4, AC-ACC-5, AC-ACC-6.
 - `test/ui/accounts/widgets/accounts_screen_test.dart`: AC-ACC-3, AC-ACC-6, AC-ACC-10.
 - `test/integration/accounts_repository_test.dart`: AC-ACC-8.
-- Manual, recorded in `REVIEW.md`: AC-ACC-1 (screen), AC-ACC-2 on staging after the deploy, AC-ACC-9 on the phone.
+- Agents, recorded in the PR: AC-ACC-1 (screen, in Chromium), AC-ACC-2 on staging after the deploy (read-only row counts per user, no names).
+- Developer's phone, at stage close: AC-ACC-9.
+
+## Delivery lanes
+
+| Lane | Work | Owns | ACs |
+|---|---|---|---|
+| Contract | `Account`, `AccountsRepository`, `AccountsFailure`, `FakeAccountsRepository` | `lib/domain/models/account.dart`, `lib/data/repositories/accounts_repository.dart`, `testing/fakes/` | — |
+| A: Database (migration lane) | table, RLS, grants, default chart, pgTAP | `supabase/` | AC-ACC-1 (data), AC-ACC-2, AC-ACC-7 |
+| B: Data | Supabase repository, error mapping, cache clearing | `lib/data/repositories/accounts_repository_supabase.dart` | AC-ACC-9 (test), AC-ACC-10 (mapping) |
+| C: Screen | ViewModel and Accounts screen | `lib/ui/accounts/` | AC-ACC-3, AC-ACC-4, AC-ACC-5, AC-ACC-6, AC-ACC-10 (EN/ES) |
+| Integration | provider and route, integration test, checks in Chromium | `test/integration/` | AC-ACC-1 (screen), AC-ACC-8 |
+
+No setup from the developer is needed.
 
 ## Open questions
 
-1. **Default account names** are created in English (Cash, A/R, Monthly, A/P, Capital, Income, Expenses), since the server doesn't know the device language. Users can rename them. Keep English, or show localized names in the app for default accounts the user hasn't renamed (needs a `default_key` column)?
-2. Should the default chart include a bank account (for example "Bank"), as `Gastos.xlsx` did, or is Cash enough as the starting asset?
+1. **Default account names** are created in English (Cash, A/R, Monthly, A/P, Capital, Income, Expenses), since the server doesn't know the device language. Users can rename them. Keep English, or show localized names in the app for default accounts the user hasn't renamed (needs a `default_key` column)? **Default:** keep English.
+2. Should the default chart include a bank account (for example "Bank"), as `Gastos.xlsx` did, or is Cash enough as the starting asset? **Default:** Cash only, as in the table above.
