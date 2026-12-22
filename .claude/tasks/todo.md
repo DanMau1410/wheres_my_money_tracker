@@ -89,8 +89,8 @@
 **Scope:** XS
 
 ### Checkpoint: ready for lanes
-- [ ] P2 merged, and the push run on `dev` is green
-- [ ] Three worktrees cut from `origin/dev`, one per lane
+- [x] P2 merged, and the push run on `dev` is green
+- [x] Three worktrees cut from `origin/dev`, one per lane
 
 ---
 
@@ -147,8 +147,8 @@
 **Scope:** XS
 
 ### Checkpoint A
-- [ ] Merged; the push run on `dev` is green with both jobs
-- [ ] The developer is told that I-1 step 6 (`rules` as a required check) is ready
+- [x] Merged; the push run on `dev` is green with both jobs
+- [x] The developer is told that I-1 step 6 (`rules` as a required check) is ready
 
 ---
 
@@ -194,7 +194,7 @@ Debug builds read neither. The template's signing `TODO` goes.
 **Scope:** S
 
 ### Checkpoint B
-- [ ] Merged; the push run on `dev` is green
+- [x] Merged; the push run on `dev` is green
 - [x] The throwaway keystore and `key.properties` are deleted from the laptop
 
 ---
@@ -216,12 +216,12 @@ Debug builds read neither. The template's signing `TODO` goes.
   - if I-1 comes back with "no scoped tokens", or the token is refused: use the session-pooler connection string as `--remote`, built from the ref and the URL-encoded password ([plan.md, decision 7](plan.md#decisions))
 
 **Acceptance criteria:**
-- [ ] `deploy-db.yml` declares `contents: read`, runs only on `dev`, and names the project explicitly (AC-OPS-12)
-- [ ] `supabase db push --dry-run` against the local stack exits 0 with no migrations, which is what the first deploy will meet
+- [x] `deploy-db.yml` declares `contents: read`, runs only on `dev`, and names the project explicitly (AC-OPS-12)
+- [x] `supabase db push --dry-run` against the local stack exits 0 with no migrations, which is what the first deploy will meet
 - [ ] After the merge, `deploy-db` runs against staging and succeeds (AC-OPS-10, staging)
 
 **Verification:**
-- [ ] The dry run under `flock /tmp/wmmt-stack.lock`, once lane A has merged
+- [x] The dry run under `flock /tmp/wmmt-stack.lock`, once lane A has merged
 - [ ] Read-only `gh run view --log` on the first deploy
 
 **Dependencies:** P2 to start; A, B and I-1 steps 1–5 to merge
@@ -243,20 +243,20 @@ Debug builds read neither. The template's signing `TODO` goes.
 No step echoes a secret or uses `set -x`.
 
 **Acceptance criteria:**
-- [ ] **Local rehearsal** after lane B merges: steps 2–6 run by hand in a scratch clone with a throwaway keystore give an APK that `apksigner verify --print-certs` ties to that keystore, and a `web.zip` with `index.html`
-- [ ] The placeholder check stops a `prod` build, since `config/prod.json` still has placeholders
-- [ ] `contents: write` is only on this job, `environment: production` is set, and the keystore cleanup runs even when the build fails (AC-OPS-12)
+- [x] **Local rehearsal** after lane B merges: steps 2–6 run by hand in a scratch clone with a throwaway keystore give an APK that `apksigner verify --print-certs` ties to that keystore, and a `web.zip` with `index.html`
+- [x] The placeholder check stops a `prod` build, since `config/prod.json` still has placeholders
+- [x] `contents: write` is only on this job, `environment: production` is set, and the keystore cleanup runs even when the build fails (AC-OPS-12)
 
 **Verification:**
-- [ ] Rehearsal output in the PR; `sh tool/check_pins.sh`
-- [ ] The first real run is S2, and the PR says so under "Not verified"
+- [x] Rehearsal output in the PR; `sh tool/check_pins.sh`
+- [x] The first real run is S2, and the PR says so under "Not verified"
 
 **Dependencies:** P2 to write; B merged to rehearse
 **Files:** `.github/workflows/release.yml`
 **Scope:** S
 
 ### Checkpoint C
-- [ ] I-1 steps 1–5 confirmed read-only before the merge: both environments with their branch and tag rules, the reviewer on `production`, and the names of the seven secrets
+- [x] I-1 steps 1–5 confirmed read-only before the merge: both environments with their branch and tag rules, the reviewer on `production`, and the names of the seven secrets
 - [ ] Merged; the push run and the staging deploy on `dev` are green
 - [ ] Worktrees and lane branches removed
 
@@ -321,7 +321,7 @@ No step echoes a secret or uses `set -x`.
 | The secret scan has no pattern for a literal SMTP password, SMS token or hook secret in `supabase/config.jsonc` | The config holds only `env()` references | Stage 2, before the SMTP settings land |
 | `supabase db advisors` is marked for deprecation in favour of `supabase issues` | It works on the pinned 3.7.0 | Each stage's dependency check |
 | The guard test can't see a `security_invoker` view built over a plain view in a private schema | No views exist yet, and it needs an explicit grant to leak | Stage 5, the first view |
-| With auto-exposure off, `anon` and `authenticated` still get `truncate`, `references`, `trigger` and `maintain` on a new table, and `execute` on a new function through `PUBLIC`. `truncate` skips RLS | The Data API can't use the table leftovers, and no table or function exists yet | Stage 2 plan, before the first table: a default-privileges migration (ask first, it deploys to staging) |
+| With auto-exposure off, `anon` and `authenticated` still get `truncate`, `references`, `trigger` and `maintain` on a new table, and `execute` on a new function through `PUBLIC`. `truncate` skips RLS. Staging's own default privileges weren't read either (the config only sets the local stack). And once `private` exists, a public `security_invoker` view or `begin atomic` function can wrap a `private` definer function past the guard, until `execute` is revoked from `public` by default | The Data API can't use the table leftovers, and no table or function exists yet | Stage 2 plan, before the first table: a default-privileges migration (ask first, it deploys to staging) |
 | Five `.idea/` files are tracked although `.gitignore` lists the folder, `workspace.xml` among them | Harmless noise, outside this stage's lanes | Stage 1 plan |
 
 ---

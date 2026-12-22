@@ -1,0 +1,44 @@
+# Applies new migrations to staging after each merge into dev (SPEC-devops.md, CD).
+# The production half comes at launch.
+name: Deploy DB
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# One deploy at a time, and a running one is never cancelled halfway through a migration.
+concurrency:
+  group: deploy-db-staging
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      # An empty ref would become a bare --remote, and an empty password would make the CLI try to
+      # create a login role. The token is for looking up the pooler host: the database's own host is
+      # IPv6-only, which the runner can't reach.
+      # So "IPv6 is not supported on your current network" here usually means a refused or expired token.
+      - name: Push new migrations to staging
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          supabase db push \
+            --remote="${SUPABASE_PROJECT_REF:?secret is not set}" \
+            --password="${SUPABASE_DB_PASSWORD:?secret is not set}" \
+            --yes

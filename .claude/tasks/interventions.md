@@ -8,7 +8,7 @@ What agents need from the developer, open ones first. Format and rules: [WORKFLO
 **Why you:** only you change rulesets.
 **Blocked:** the stage close. **Still running:** everything else.
 
-6. **When agents tell you `rules` is green:** open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. Any earlier, and every PR would wait for a check that doesn't exist yet.
+6. **Do now: `rules` went green on `dev` on 2026-12-22.** open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. Any earlier, and every PR would wait for a check that doesn't exist yet.
 
 7. **Recommended, any time: close sign-ups on staging until Stage 2.** The URL and publishable key are public, and staging currently lets anyone create an account (read from its auth settings on 2026-12-22). In [Sign In / Providers](https://supabase.com/dashboard/project/quvwdefoeysoxhjpzxrw/auth/providers), turn off **Allow new users to sign up** and save. Stage 2 turns it back on together with the allowlist. Skipping this blocks nothing.
 
@@ -19,6 +19,8 @@ What agents need from the developer, open ones first. Format and rules: [WORKFLO
 10. **Before the tag `v0.0.0`: lock release tags.** Open [Rulesets](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules), then **New ruleset › New tag ruleset**. Name `Release tags`, enforcement **Active**, target **Include by pattern** `v*`, rules **Restrict updates** and **Restrict deletions** only, empty bypass list. Create it.
 
 11. **Check the access token's reach.** In [Access tokens](https://supabase.com/dashboard/account/tokens), `wmmt-staging-deploy` should list only the project `finance_tracker`. If it reaches anything more, delete it, create it again as in step 2 of the first setup, and run `gh secret set SUPABASE_ACCESS_TOKEN --env staging`.
+
+12. **Decide about [PR 12](https://github.com/DanMau1410/wheres_my_money_tracker/pull/12),** the todo prototype another of your sessions opened into `dev`. **Recommended: close it.** Its `todos` table is in no spec, and once the deploy workflow is in `dev`, any migration merged there goes to staging. It can't merge as it stands (conflicts, red secret scan on three setting names). Its branch stays either way. If you'd rather have it, it needs a spec change and your approval first.
 
 **Then reply:** `rules added` (and `integration disconnected` for step 8). Agents check both rulesets, and that new commits get no Supabase check.
 
