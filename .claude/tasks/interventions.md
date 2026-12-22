@@ -15,7 +15,7 @@ What agents need from the developer, open ones first. Format and rules: [WORKFLO
 
 **Then these** (numbered as in earlier messages):
 
-6. **Do now: `rules` went green on `dev` on 2026-12-22.** open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. In **Dev PR only**, also tick **Require branches to be up to date before merging**, so two changes that pass alone can't combine into a broken `dev`. Any earlier, and every PR would wait for a check that doesn't exist yet.
+6. **Do now: `rules` went green on `dev` on 2026-12-22.** Open [Dev PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693808) and [Main PR](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules/27693785). In each, under "Require status checks to pass", add `rules` and save. In **Dev PR only**, also tick **Require branches to be up to date before merging**, so two changes that pass alone can't combine into a broken `dev`.
 
 7. **Recommended, any time: close sign-ups on staging until Stage 2.** The URL and publishable key are public, and staging currently lets anyone create an account (read from its auth settings on 2026-12-22). In [Sign In / Providers](https://supabase.com/dashboard/project/quvwdefoeysoxhjpzxrw/auth/providers), turn off **Allow new users to sign up** and save. Stage 2 turns it back on together with the allowlist. Skipping this blocks nothing.
 
