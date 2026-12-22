@@ -148,7 +148,7 @@ lib/
 test/                         → mirrors lib/; test/integration/ is tagged `integration`
 testing/                      → fakes/ and the testApp helper shared by tests
 supabase/
-  config.toml                 → local stack (auth hook, Google provider, email templates)
+  config.jsonc                → local stack (auth hook, Google provider, email templates)
   migrations/                 → hand-written SQL, created with `supabase migration new NAME`
   seed.sql                    → made-up local data and test users only
   templates/                  → auth email templates (6-digit code, English + Spanish)
@@ -353,12 +353,12 @@ No analytics, no crash reporting, and no financial data or emails in logs.
 - **reproducible:** the same toolchain and locked dependencies locally, in Docker and in CI
 
 **Current state (checked 2026-12-22, read-only):**
-- **Git:** `dev` is at `784dac9` (PR #5). `main` has only the `flutter create` template (PR #1). No tags, releases or open PRs.
+- **Git:** `dev` is at `01c5cfa` (PR #6). `main` has only the `flutter create` template (PR #1). No tags, releases or open PRs.
 - **App:** still the template; no feature code and no `supabase/` folder yet.
 - **Stage 0:** Slices 1 and 2 are merged (Docker gate, CI job `flutter`, about 6 minutes per run). Left: the failing-PR proofs, local Supabase with the `rules` check, Android signing, CD and releases.
 - **GitHub:** public repo; rulesets `Dev PR` (squash only) and `Main PR` (merge commits only) require a PR and `flutter`, with no approvals and no bypass. No environments or secrets. Secret scanning and push protection are on.
-- **Supabase:** no project exists for this app.
-- **Laptop:** Flutter 3.47.6, Supabase CLI 3.7.0, Docker Desktop (installed, not running), `adb`.
+- **Supabase:** staging is `finance_tracker` (ref `quvwdefoeysoxhjpzxrw`, `us-east-1`); nothing has been pushed to it. No production project.
+- **Laptop:** Flutter 3.47.6, Supabase CLI 3.7.0, Docker Desktop, `adb`.
 
 The details (environments, Docker, CI, CD, release, supply chain) are in [SPEC-devops.md](SPEC-devops.md).
 
@@ -432,6 +432,7 @@ Deferred problems, each with what triggers its fix. Delete an entry when its fix
 | 2026-12-22 | PR descriptions replace the `REVIEW.md` handoff, so evidence stays with the change |
 | 2026-12-22 | Only staging is hosted until launch; production comes with `v1.0.0`, since the free plan has room for one more project |
 | 2026-12-22 | Supabase CLI pin moves from 3.2.0 to 3.7.0, the installed version; no workflow used 3.2.0 yet |
+| 2026-12-22 | Stage 0 re-cut: staging is `finance_tracker`; the local config is `supabase/config.jsonc`; `rules` fails on lint and advisor warnings; the phone's upgrade install is checked from `v0.1.0` |
 
 ## Open Questions
 

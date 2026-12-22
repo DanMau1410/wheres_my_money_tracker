@@ -25,7 +25,7 @@ Only emails the developer adds to an allowlist can create an account. The server
   - allows the sign-up (returns `'{}'::jsonb`) only when `lower(btrim(event->'user'->>'email'))` is in the allowlist
   - otherwise returns `{"error": {"message": "Sign-up is not available for this email.", "http_code": 403}}`; a missing email is rejected too
   - grants: `usage on schema private`, `select on private.signup_allowlist` and `execute` on the hook to `supabase_auth_admin` only; `execute` revoked from `public`, `anon` and `authenticated`
-- **`supabase/config.toml` (local stack):**
+- **`supabase/config.jsonc` (local stack):**
   - `[auth]`: `site_url = "http://localhost:3000"`; `additional_redirect_urls` adds `http://localhost:8080` (the `web` image); `minimum_password_length = 8`
   - `[auth.email]`: sign-up on, `enable_confirmations = true`, `otp_length = 6`
   - email templates `confirmation` and `recovery` from `supabase/templates/*.html`: they show `{{ .Token }}` (no links), with the text in English and Spanish in the same email, since the server doesn't know the device language
@@ -67,7 +67,7 @@ Only emails the developer adds to an allowlist can create an account. The server
   - Android clients for `com.danmau.wheres_my_money_tracker` with the laptop's debug SHA-1 and the upload key's SHA-1
   - the Web client ID goes into the three `config/*.json` files (public); the client secret goes only into the Supabase dashboards and `supabase/.env`
 - **Each hosted Supabase project** (staging now, production at launch):
-  - the same auth settings as `config.toml` (sign-up, confirmations, OTP length, password length, URLs, templates, hook, Google provider)
+  - the same auth settings as `config.jsonc` (sign-up, confirmations, OTP length, password length, URLs, templates, hook, Google provider)
   - custom SMTP: `smtp.gmail.com`, port 465, the developer's Gmail address and app password, sender name "Where's My Money"
   - allowlist emails added with the SQL editor
 
@@ -167,7 +167,7 @@ final class AuthException implements Exception { const AuthException(this.failur
 | Lane | Work | Owns | ACs |
 |---|---|---|---|
 | Contract | `google_sign_in`, `GOOGLE_WEB_CLIENT_ID` in the three config files, `AuthRepository`, `AuthFailure`, `FakeAuthRepository`, route paths | `pubspec.*`, `config/`, `lib/config/`, `lib/data/repositories/auth_repository.dart`, `testing/fakes/` | — |
-| A: Database (migration lane) | allowlist, hook, `config.toml`, email templates, seed users, pgTAP | `supabase/` | AC-AUTH-3, AC-AUTH-4 |
+| A: Database (migration lane) | allowlist, hook, `config.jsonc`, email templates, seed users, pgTAP | `supabase/` | AC-AUTH-3, AC-AUTH-4 |
 | B: Data and routing | Google service, Supabase repository, error mapping, redirects | `lib/data/`, `lib/routing/` | AC-AUTH-11, AC-AUTH-12, AC-AUTH-16 (mapping), AC-AUTH-17 |
 | C: Screens | the four auth screens, the settings section, their ViewModels | `lib/ui/auth/`, the settings screen | AC-AUTH-8, AC-AUTH-9, AC-AUTH-10, AC-AUTH-14, AC-AUTH-15, AC-AUTH-16 (EN/ES) |
 | Integration | providers and routes, integration tests, the integration step in the `rules` job, checks in Chromium | `test/integration/`, `.github/workflows/ci.yml` | AC-AUTH-1, AC-AUTH-2, AC-AUTH-13 (web) |
