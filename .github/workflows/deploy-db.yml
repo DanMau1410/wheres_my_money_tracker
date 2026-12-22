@@ -32,12 +32,14 @@ jobs:
       # create a login role. The token is for looking up the pooler host: the database's own host is
       # IPv6-only, which the runner can't reach.
       # So "IPv6 is not supported on your current network" here usually means a refused or expired token.
+      # An empty one gives the same message, so it's checked first.
       - name: Push new migrations to staging
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
+          : "${SUPABASE_ACCESS_TOKEN:?secret is empty or not set}"
           supabase db push \
             --remote="${SUPABASE_PROJECT_REF:?secret is not set}" \
             --password="${SUPABASE_DB_PASSWORD:?secret is not set}" \
