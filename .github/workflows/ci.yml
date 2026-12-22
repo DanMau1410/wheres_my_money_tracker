@@ -94,7 +94,7 @@ jobs:
       # Without --fail-on, lint and advisors print findings and exit 0. The one ignored lint error is in
       # Supabase's own apply_pg_net_grants, which creates the missing function when it runs.
       - name: Lint database functions
-        run: supabase db lint --fail-on warning --ignore '42883:extensions.grant_pg_net_api_access'
+        run: supabase db lint --fail-on warning --ignore '42883:extensions.grant_pg_net_api_access(name, regprocedure[])'
 
       - name: Security and performance advisors
         run: supabase db advisors --fail-on warn
