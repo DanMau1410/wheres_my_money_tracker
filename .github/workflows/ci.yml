@@ -1,5 +1,5 @@
-# Quality gate for every PR into dev or main (SPEC-devops.md). The job name `flutter` is a
-# required check in the rulesets, so it never changes. No secrets: PRs from forks run this too.
+# Quality gate for every PR into dev or main (SPEC-devops.md). The job names `flutter` and `rules`
+# are required checks in the rulesets, so they never change. No secrets: PRs from forks run this too.
 name: CI
 
 on:
@@ -73,3 +73,31 @@ jobs:
         run: |
           docker run --rm -d -p 8080:8080 --name wmmt-web wmmt-web:ci
           sh tool/smoke_web.sh http://localhost:8080
+
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+
+      # Only the database and auth, which owns the `auth` tables. Integration tests will need
+      # kong and postgrest back.
+      - name: Start the local stack
+        run: supabase start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      # Without --fail-on, lint and advisors print findings and exit 0. The one ignored lint error is in
+      # Supabase's own apply_pg_net_grants, which creates the missing function when it runs.
+      - name: Lint database functions
+        run: supabase db lint --fail-on warning --ignore '42883:extensions.grant_pg_net_api_access'
+
+      - name: Security and performance advisors
+        run: supabase db advisors --fail-on warn
+
+      - name: RLS guard and database tests
+        run: supabase test db
