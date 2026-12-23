@@ -25,9 +25,11 @@ What agents need from the developer, open ones first. Format and rules: [WORKFLO
 
 10. **Before the tag `v0.0.0`: lock release tags.** Open [Rulesets](https://github.com/DanMau1410/wheres_my_money_tracker/settings/rules), then **New ruleset › New tag ruleset**. Name `Release tags`, enforcement **Active**, target **Include by pattern** `v*`, rules **Restrict updates** and **Restrict deletions** only, empty bypass list. Create it.
 
-12. **Decide about [PR 12](https://github.com/DanMau1410/wheres_my_money_tracker/pull/12),** the todo prototype another of your sessions opened into `dev`. **Recommended: close it.** Its `todos` table is in no spec, and once the deploy workflow is in `dev`, any migration merged there goes to staging. It can't merge as it stands (conflicts, red secret scan on three setting names). Its branch stays either way. If you'd rather have it, it needs a spec change and your approval first.
+12. **Done 2026-12-23:** the todo prototype (PR 12) was merged into `dev`, and [PR 14](https://github.com/DanMau1410/wheres_my_money_tracker/pull/14) reverted it at your request. Staging never got its table.
 
-**Then reply:** `token set` and `rules added`. Agents re-run the deploy and check both rulesets.
+13. **Recommended: delete one old deploy run.** [Run 51350773824](https://github.com/DanMau1410/wheres_my_money_tracker/actions/runs/51350773824) is from before the revert, so **re-running it would create the `todos` table on staging**. Open it, choose **⋯ › Delete workflow run**. GitHub keeps re-run available for 30 days. Don't press re-run on it.
+
+**Then reply:** `token set` and `rules added`. Agents re-run the newest deploy (never one from before the revert) and check both rulesets.
 
 **Steps 1–5, done 2026-12-22** (confirmed read-only): environment `staging` (branch `dev` only) with `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`; environment `production` (`v*` tags only, your approval required) with the four `ANDROID_*` secrets; no repository-level secrets.
 
